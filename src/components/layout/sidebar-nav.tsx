@@ -38,6 +38,7 @@ export const NAV_GROUPS: Group[] = [
   ] },
   { id: "operations", label: "Projects & Operations", icon: FolderKanban, items: [
     { href: "/projects", label: "Projects", icon: FolderKanban },
+    { href: "/manpower", label: "Manpower", icon: Users },
     { href: "/products-services", label: "Vendor Rates & Services", icon: Package },
   ] },
   { id: "finance", label: "Project Finance", icon: TrendingUp, items: [

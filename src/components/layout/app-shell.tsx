@@ -80,6 +80,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/finance": "Finance Dashboard",
   "/finance/vendors": "Vendor Payments",
   "/finance/reimbursements": "Reimbursements",
+  "/manpower": "Manpower",
   "/projects": "Projects",
   "/projects/new": "New Project",
   "/products-services": "Vendor Rates & Services",
