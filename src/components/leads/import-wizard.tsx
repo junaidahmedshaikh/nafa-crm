@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import Papa from "papaparse";
+import { loadPapa } from "@/lib/papa";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,7 @@ export function ImportWizard() {
     if (!file) return;
     if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") return setProblem("Please choose a .csv file. In Excel or Sheets use File → Download → CSV.");
     if (file.size > 2 * 1024 * 1024) return setProblem("This file is larger than 2 MB. Split it into smaller files.");
+    void loadPapa().then((Papa) => {
     Papa.parse<RawRow>(file, {
       header: true,
       skipEmptyLines: "greedy",
@@ -69,6 +70,7 @@ export function ImportWizard() {
       },
       error: (err) => setProblem(`The file could not be read: ${err.message}`),
     });
+  });
   }
 
   function runImport() {

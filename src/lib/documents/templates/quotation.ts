@@ -1,4 +1,5 @@
-import { dmy, esc, escMultiline, htmlDocument, logoDataUri, money, qtyText, RUPEE } from "./base";
+import { dmy, esc, escMultiline, htmlDocument, logoDataUri, money, qtyText, RUPEE, signatureBox, flexAlign } from "./base";
+import { SIGNATURE_RATIO } from "../signature";
 import type { QuotationRender, RenderOptions } from "../types";
 
 /**
@@ -53,6 +54,9 @@ tr{break-inside:avoid}
 .pt td.due{color:#6e6e6e}
 .termslbl{margin-top:9.5pt;height:12.7pt}
 .terms p{letter-spacing:0;font-size:7.8pt;color:#6e6e6e;line-height:8.6pt;margin-bottom:4.8pt;padding-left:3pt;padding-right:3pt;white-space:pre-wrap}
+.sig{display:flex;flex-direction:column;margin-top:14pt;padding:0 3pt;break-inside:avoid}
+.sig .f{margin-top:3pt;font-weight:700;font-size:8.7pt;color:#111;white-space:nowrap}
+.sig .s{margin-top:3pt;font-size:7.8pt;color:#6e6e6e;white-space:nowrap;letter-spacing:0}
 .endrule{border-top:.75pt solid #d9d9d9;margin-top:12pt}
 .foot{letter-spacing:0;display:flex;justify-content:space-between;font-size:7.8pt;color:#6e6e6e;padding:4pt 3pt 0;line-height:1.103;white-space:nowrap}
 `;
@@ -73,7 +77,9 @@ export function renderQuotationHtml(d: QuotationRender, opts: RenderOptions = {}
   const { left, right } = partyLines(d);
   const extra = Math.max(left.length, right.length);
   // Keep the reference's single-page rhythm: extra party lines eat into the blank item space.
-  const itemSpace = Math.max(60, 255.5 - extra * 11.5);
+  // The signature block (when printed) takes its box height plus ~40 pt, so the blank item space shrinks by the same amount.
+  const sig = d.company.signature;
+  const itemSpace = Math.max(60, 255.5 - extra * 11.5 - (sig ? Math.round(sig.width_pt * SIGNATURE_RATIO) + 40 : 0));
   const calc = d.calc;
   const cfg = d.config;
 
@@ -161,6 +167,7 @@ export function renderQuotationHtml(d: QuotationRender, opts: RenderOptions = {}
       : ""
   }
   ${terms ? `<div class="lblb termslbl" style="padding:0 3pt">Terms &amp; Conditions</div><div class="terms">${terms}</div>` : ""}
+  ${sig ? `<div class="sig" style="align-items:${flexAlign(sig.align)}">${signatureBox(sig)}<div class="f">${esc(co.signatory_label)}</div><div class="s">Authorised Signatory</div></div>` : ""}
   <div class="endrule"></div>
   <div class="foot"><span>Thank you for considering ${esc(co.name.replace(/ Events & Activations$/i, " Events"))}&nbsp;&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;&nbsp;Email: ${esc(co.email)}</span><span>Phone: ${esc(phoneLine)}</span><span>Website: ${esc(co.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span></div>
 </div>

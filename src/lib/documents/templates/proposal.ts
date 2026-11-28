@@ -1,4 +1,4 @@
-import { dmy, esc, escMultiline, htmlDocument, logoDataUri, money, qtyText, RUPEE } from "./base";
+import { dmy, esc, escMultiline, htmlDocument, logoDataUri, money, qtyText, RUPEE, signatureBox, flexAlign } from "./base";
 import type { ProposalRender, ProposalSectionRender, RenderOptions } from "../types";
 
 /**
@@ -53,6 +53,7 @@ tr{break-inside:avoid}
 .accept{display:flex;gap:30pt;margin-top:10pt;break-inside:avoid}
 .accept>div{flex:1}
 .accept .line{border-bottom:.75pt solid #111;height:26pt}
+.accept .line.sg{display:flex;align-items:flex-end;padding-bottom:2pt;height:auto}
 .accept .cap{font-size:7pt;color:#6e6e6e;margin-top:3pt}
 .accept .who{font-weight:700;font-size:8.7pt;margin-bottom:6pt}
 .endrule{border-top:.75pt solid #d9d9d9;margin-top:26pt;break-inside:avoid}
@@ -140,7 +141,7 @@ function sectionHtml(d: ProposalRender, s: ProposalSectionRender, n: number): st
   if (s.type === "commercial") inner = commercialHtml(d) + inner;
   if (s.type === "acceptance") {
     inner += `<div class="accept"><div><div class="who">For ${esc(d.client.company || d.client.client_name || "the client")}</div><div class="line"></div><div class="cap">Name &amp; designation</div><div class="line"></div><div class="cap">Signature &amp; date</div></div>
-<div><div class="who">${esc(d.company.signatory_label)}</div><div class="line"></div><div class="cap">Name &amp; designation</div><div class="line"></div><div class="cap">Signature &amp; date</div></div></div>`;
+<div><div class="who">${esc(d.company.signatory_label)}</div><div class="line"></div><div class="cap">Name &amp; designation</div>${d.company.signature ? `<div class="line sg" style="justify-content:${flexAlign(d.company.signature.align)}">${signatureBox(d.company.signature)}</div>` : '<div class="line"></div>'}<div class="cap">Signature &amp; date</div></div></div>`;
   }
   if (s.images.length) {
     inner += `<div class="imgs">${s.images.filter((im) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(im.data_uri)).map((im) => `<figure><img src="${im.data_uri}" alt="${esc(im.caption)}">${im.caption ? `<figcaption>${esc(im.caption)}</figcaption>` : ""}</figure>`).join("")}</div>`;

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -108,13 +109,48 @@ export function countPdfPages(pdf: Buffer): number {
   return (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 }
 
-/** Renders a PDF; multi-page documents are re-rendered once with "Page x of y" numbering. */
-export async function htmlToPdf(html: string): Promise<{ pdf: Buffer; pages: number }> {
+type Rendered = { pdf: Buffer; pages: number };
+
+async function renderUncached(html: string): Promise<Rendered> {
   const first = await renderOnce(html);
   const pages = countPdfPages(first);
   if (pages <= 1) return { pdf: first, pages };
   const numbered = html.replace("</style>", `${PAGE_NUMBER_CSS}</style>`);
   return { pdf: await renderOnce(numbered), pages };
+}
+
+// The HTML fully determines the PDF. A preview, a download and an email attachment of the same document therefore share one
+// Chromium render; identical simultaneous requests wait for the same render instead of starting another.
+const CACHE_TTL_MS = 10 * 60_000;
+const CACHE_MAX_ENTRIES = 24;
+const CACHE_MAX_BYTES = 40 * 1024 * 1024;
+const done = new Map<string, Rendered & { at: number }>();
+const inflight = new Map<string, Promise<Rendered>>();
+
+function remember(key: string, r: Rendered) {
+  done.set(key, { ...r, at: Date.now() });
+  let bytes = 0;
+  for (const v of done.values()) bytes += v.pdf.length;
+  // Map iterates in insertion order: drop the oldest first.
+  for (const k of done.keys()) {
+    if (done.size <= CACHE_MAX_ENTRIES && bytes <= CACHE_MAX_BYTES) break;
+    bytes -= done.get(k)!.pdf.length;
+    done.delete(k);
+  }
+}
+
+/** Renders a PDF; multi-page documents are re-rendered once with "Page x of y" numbering. Results are memoised briefly. */
+export async function htmlToPdf(html: string): Promise<Rendered> {
+  const key = createHash("sha256").update(html).digest("base64url");
+  const hit = done.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return { pdf: hit.pdf, pages: hit.pages };
+  const running = inflight.get(key);
+  if (running) return running;
+  const job = renderUncached(html)
+    .then((r) => { remember(key, r); return r; })
+    .finally(() => { inflight.delete(key); });
+  inflight.set(key, job);
+  return job;
 }
 
 export async function closePdfEngine() {

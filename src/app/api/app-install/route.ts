@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const r = data as { recorded: boolean; created?: boolean; message?: string; email_to?: string[] };
   if (r.created && r.email_to?.length && r.message) {
     // Best effort: a failed email never fails the installation record.
-    const sent = await sendAlertEmail({ to: r.email_to, subject: "New CRM App Installation", text: `${r.message}\n\nOpen NAFA Business OS → Settings → App installations for details.` });
+    const sent = await sendAlertEmail({ to: r.email_to, subject: "New CRM App Installation", text: `${r.message}\n\nOpen NAFA CRM → Settings → App installations for details.` });
     if (!sent.ok) console.error("[app-install email]", sent.error);
   }
   if (r.created && r.message) {

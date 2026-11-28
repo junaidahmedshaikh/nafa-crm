@@ -127,7 +127,7 @@ export function SidebarNav({ collapsed, isAdmin, onNavigate }: { collapsed?: boo
       <Link
         key={i.href} href={i.href} onClick={() => { setFly(null); onNavigate?.(); }} aria-current={on ? "page" : undefined}
         className={cn(
-          "group relative flex h-8 items-center gap-2.5 rounded-md pr-2 text-[13px] font-medium transition-colors",
+          "group relative flex h-8 pointer-coarse:h-11 items-center gap-2.5 rounded-md pr-2 text-[13px] font-medium transition-colors",
           inFly ? "px-2.5 text-foreground hover:bg-surface-muted" : "pl-9 text-nav-muted hover:bg-nav-hover hover:text-nav-foreground",
           on && (inFly ? "bg-accent-soft font-semibold text-accent" : "bg-nav-active font-semibold text-nav-foreground"),
         )}
@@ -163,7 +163,7 @@ export function SidebarNav({ collapsed, isAdmin, onNavigate }: { collapsed?: boo
             className="fixed left-16 z-50 w-60 rounded-lg border border-border bg-surface p-1.5 shadow-xl"
             onMouseEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current); }} onMouseLeave={hideFlySoon}
           >
-            <p className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{flyGroup.label}</p>
+            <p className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{flyGroup.label}</p>
             {flyGroup.items.map((i) => link(i, true))}
           </div>
         )}
@@ -186,7 +186,10 @@ export function SidebarNav({ collapsed, isAdmin, onNavigate }: { collapsed?: boo
               <span className="flex-1 truncate text-left">{g.label}</span>
               <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-200", expanded && "rotate-180")} aria-hidden />
             </button>
-            {expanded && <div id={`nav-${g.id}`} className="mb-1 mt-0.5 flex flex-col gap-0.5">{g.items.map((i) => link(i))}</div>}
+            {/* Animates open/closed by row height; `inert` keeps the hidden links out of the tab order and away from screen readers. */}
+            <div id={`nav-${g.id}`} inert={!expanded} className={cn("grid transition-[grid-template-rows] duration-200 ease-out", expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+              <div className="overflow-hidden"><div className="mb-1 mt-0.5 flex flex-col gap-0.5">{g.items.map((i) => link(i))}</div></div>
+            </div>
           </div>
         );
       })}

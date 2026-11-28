@@ -34,8 +34,9 @@ export function Button({ className, variant, size, loading, disabled, children, 
   );
 }
 
+// Links styled as buttons get the same touch target as real buttons (which the global stylesheet enlarges on touch screens).
 export function LinkButton({
   className, variant, size, href, ...props
 }: Omit<React.ComponentProps<typeof Link>, "href"> & VariantProps<typeof buttonVariants> & { href: string }) {
-  return <Link href={href} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  return <Link href={href} className={cn(buttonVariants({ variant, size }), "pointer-coarse:min-h-11", className)} {...props} />;
 }

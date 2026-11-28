@@ -189,7 +189,7 @@ export async function loadProposalRender(supabase: SupabaseClient, id: string): 
     .map((s) => ({ type: s.type, title: s.title, body: s.body, images: images.get(s.id) ?? [] }));
   const linked = row.commercial_mode === "linked" && row.quotation_id ? await loadQuotationRender(supabase, row.quotation_id) : null;
   return assembleProposal(
-    { title: row.title, proposal_date: row.proposal_date, client: row, commercial_mode: row.commercial_mode, commercial_note: row.commercial_note },
+    { title: row.title, proposal_date: row.proposal_date, client: row, commercial_mode: row.commercial_mode, commercial_note: row.commercial_note, signature: row },
     { number: row.number, status: row.status }, sections, linked, settings,
   );
 }

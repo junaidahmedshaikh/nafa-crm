@@ -58,7 +58,10 @@ function client() {
     then<T>(res: (v: Awaited<ReturnType<Q["run"]>>) => T) { return this.run().then(res); }
   }
   return {
-    auth: { getUser: async () => ({ data: { user: { id: ADMIN_ID, email: "owner@example.com" } }, error: null }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: ADMIN_ID, email: "owner@example.com" } }, error: null }),
+      getClaims: async () => ({ data: { claims: { sub: ADMIN_ID, email: "owner@example.com" } }, error: null }),
+    },
     from: (t: string) => new Q(t),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       const keys = Object.keys(args);

@@ -8,7 +8,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 
 export function CardHeader({ title, action, className }: { title: string; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-center justify-between gap-3 border-b border-border px-5 py-3", className)}>
+    <div className={cn("flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3 sm:px-5", className)}>
       <h2 className="text-sm font-semibold">{title}</h2>
       {action}
     </div>
@@ -59,8 +59,8 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-          {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{title}</h1>
+          {description && <p className="mt-0.5 max-w-3xl text-sm text-muted">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -79,24 +79,25 @@ export function Pagination({
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
-  const linkCls = "inline-flex h-8 items-center gap-1 rounded-md border border-border-strong bg-surface px-3 text-sm hover:bg-surface-muted";
+  const linkCls = "inline-flex h-8 pointer-coarse:h-11 items-center gap-1 rounded-md border border-border-strong bg-surface px-3 text-sm hover:bg-surface-muted";
   const disabledCls = "inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surface-muted px-3 text-sm text-muted/60";
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm text-muted">
+    <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm text-muted">
       <span>{total === 0 ? "No results" : `Showing ${from}–${to} of ${total}`}</span>
       <div className="flex items-center gap-2">
         {page > 1 ? <Link href={hrefFor(page - 1)} className={linkCls}><ChevronLeft className="h-4 w-4" />Previous</Link> : <span className={disabledCls}><ChevronLeft className="h-4 w-4" />Previous</span>}
         <span aria-live="polite">Page {Math.min(page, pages)} of {pages}</span>
         {page < pages ? <Link href={hrefFor(page + 1)} className={linkCls}>Next<ChevronRight className="h-4 w-4" /></Link> : <span className={disabledCls}>Next<ChevronRight className="h-4 w-4" /></span>}
       </div>
-    </div>
+    </nav>
   );
 }
 
 export function DataTable({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("overflow-x-auto", className)}>
-      <table className="w-full min-w-[720px] text-left text-sm divide-y divide-border">{children}</table>
+    // A scrollable region must be reachable by keyboard (WCAG 2.1.1), hence the tabIndex and label.
+    <div className={cn("table-scroll overflow-x-auto", className)} role="region" aria-label="Table, scrolls sideways on small screens" tabIndex={0}>
+      <table className="w-full min-w-[640px] text-left text-sm divide-y divide-border">{children}</table>
     </div>
   );
 }

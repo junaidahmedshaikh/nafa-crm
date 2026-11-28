@@ -7,39 +7,46 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * NAFA Business OS design tokens.
- * Charcoal navigation, soft-neutral content surfaces, one restrained accent (warm brass).
+ * NAFA Business OS design tokens — charcoal-black palette.
+ *   Deep Charcoal #29272D  app backdrop / raised hover surfaces      Pure Black #090909   sidebar & navigation
+ *   Obsidian #101010       main content background                   Graphite #191919     cards, widgets, panels
+ *   Dark Border #282828    borders & dividers                        Smoke White #F2F2F2  primary text & headings
+ *   Silver Grey #A1A1AA    secondary text & labels                   Muted Grey #71717A   icons, placeholders, disabled
+ *   Emerald #10B981        success / growth                          Soft Red #EF4444     errors, negative, warnings
+ *   White #FFFFFF          active icons & selected text
+ * Dark (html.dark) uses the palette above; Light (:root) keeps the same roles with light neutrals. The sidebar stays Pure Black in both.
  */
 :root {
   --surface: #ffffff;
-  --surface-muted: #f8f8fa;
+  --surface-muted: #efeff1;
   --muted-foreground: #52525b;
   --border: #e4e4e7;
-  --border-strong: #cfcfd4;
+  --border-strong: #d1d1d6;
 
-  --nav: #111511;
-  --nav-hover: #1c211b;
-  --nav-active: #40433b;
-  --nav-foreground: #fafafa;
-  --nav-muted: #a4a99c;
+  --nav: #090909;
+  --nav-hover: #191919;
+  --nav-active: #282828;
+  --nav-foreground: #ffffff;
+  --nav-muted: #a1a1aa;
 
-  --accent: #8b6620;
-  --accent-soft: #fbf3e1;
+  --accent: #18181b;
+  --accent-soft: #18181b0f;
   --accent-foreground: #ffffff;
 
-  /* Approved brand palette (raw values; themes below map them onto the semantic tokens). */
-  --brand-almond: #eec679;
-  --brand-green: #60e06e;
-  --brand-cricket: #697c68;
-  --brand-storm: #40433b;
-  --brand-ink: #111511;
-  --brand-black: #000100;
+  --brand-almond: #f2f2f2;
+  --brand-green: #10b981;
+  --brand-cricket: #71717a;
+  --brand-storm: #282828;
+  --brand-ink: #101010;
+  --brand-black: #090909;
+  --app-backdrop: #f4f4f5;
+  --muted-grey: #71717a;
 
-  --secondary-accent: #697c68;
+  --secondary-accent: #71717a;
   --btn-secondary-border: var(--border-strong);
-  --btn-primary: var(--nav);
-  --btn-primary-hover: var(--nav-active);
-  --btn-primary-foreground: var(--nav-foreground);
+  --btn-primary: #18181b;
+  --btn-primary-hover: #27272a;
+  --btn-primary-foreground: #fafafa;
   --danger-foreground: #ffffff;
   /* Printed-document surfaces (previews, uploaded images) stay white in every theme. */
   --paper: #ffffff;
@@ -48,70 +55,130 @@
   --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --success: #2a7346;
-  --success-soft: #e6f3ec;
-  --warning: #98590f;
-  --warning-soft: #fbf0df;
-  --danger: #b4332f;
-  --danger-soft: #fbe9e8;
-  --info: #35618f;
-  --info-soft: #e8eff7;
+  --success: #047857;
+  --success-soft: #10b9811f;
+  --warning: #b91c1c;
+  --warning-soft: #ef444414;
+  --danger: #b91c1c;
+  --danger-soft: #ef444414;
+  --info: #52525b;
+  --info-soft: #71717a1f;
 
-  --ring: oklch(0.708 0 0);
+  --ring: #71717a;
 
-  --background: oklch(1 0 0);
-
-  --foreground: oklch(0.145 0 0);
-
-  --card: oklch(1 0 0);
-
-  --card-foreground: oklch(0.145 0 0);
-
-  --popover: oklch(1 0 0);
-
-  --popover-foreground: oklch(0.145 0 0);
-
-  --primary: oklch(0.205 0 0);
-
-  --primary-foreground: oklch(0.985 0 0);
-
-  --secondary: oklch(0.97 0 0);
-
-  --secondary-foreground: oklch(0.205 0 0);
-
-  --muted: oklch(0.97 0 0);
-
-  --destructive: oklch(0.577 0.245 27.325);
-
-  --input: oklch(0.922 0 0);
-
-  --chart-1: oklch(0.87 0 0);
-
-  --chart-2: oklch(0.556 0 0);
-
-  --chart-3: oklch(0.439 0 0);
-
-  --chart-4: oklch(0.371 0 0);
-
-  --chart-5: oklch(0.269 0 0);
+  --background: #f4f4f5;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #efeff1;
+  --secondary-foreground: #18181b;
+  --muted: #efeff1;
+  --destructive: #b91c1c;
+  --input: #d1d1d6;
+  --chart-1: #18181b;
+  --chart-2: #047857;
+  --chart-3: #71717a;
+  --chart-4: #a1a1aa;
+  --chart-5: #b91c1c;
 
   --radius: 0.625rem;
 
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: #090909;
+  --sidebar-foreground: #f2f2f2;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #090909;
+  --sidebar-accent: #282828;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #282828;
+  --sidebar-ring: #a1a1aa;
+}
 
-  --sidebar-foreground: oklch(0.145 0 0);
+html.dark {
+  color-scheme: dark;
+  --surface: #191919;
+  --surface-muted: #29272d;
+  --muted-foreground: #a1a1aa;
+  --border: #282828;
+  --border-strong: #3a3a3d;
 
-  --sidebar-primary: oklch(0.205 0 0);
+  --nav: #090909;
+  --nav-hover: #191919;
+  --nav-active: #282828;
+  --nav-foreground: #ffffff;
+  --nav-muted: #a1a1aa;
 
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  /* No separate accent hue: highlights are white, with emerald and red reserved for status. */
+  --accent: #f2f2f2;
+  --accent-soft: #ffffff14;
+  --accent-foreground: #090909;
 
-  --sidebar-accent: oklch(0.97 0 0);
+  /* Raw palette values (themes map them onto the semantic tokens). */
+  --brand-almond: #f2f2f2;
+  --brand-green: #10b981;
+  --brand-cricket: #71717a;
+  --brand-storm: #282828;
+  --brand-ink: #101010;
+  --brand-black: #090909;
+  --app-backdrop: #29272d;
+  --muted-grey: #71717a;
 
-  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --secondary-accent: #a1a1aa;
+  --btn-secondary-border: var(--border-strong);
+  --btn-primary: #f2f2f2;
+  --btn-primary-hover: #ffffff;
+  --btn-primary-foreground: #090909;
+  --danger-foreground: #090909;
+  /* Printed-document surfaces (previews, uploaded images) stay white in every theme. */
+  --paper: #ffffff;
+  --paper-foreground: #111511;
 
-  --sidebar-border: oklch(0.922 0 0);
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --sidebar-ring: oklch(0.708 0 0);
+  --success: #10b981;
+  --success-soft: #10b98126;
+  --warning: #ef4444;
+  --warning-soft: #ef44440a;
+  --danger: #ef4444;
+  --danger-soft: #ef44440a;
+  --info: #a1a1aa;
+  --info-soft: #a1a1aa24;
+
+  --ring: #a1a1aa;
+
+  --background: #101010;
+  --foreground: #f2f2f2;
+  --card: #191919;
+  --card-foreground: #f2f2f2;
+  --popover: #191919;
+  --popover-foreground: #f2f2f2;
+  --primary: #f2f2f2;
+  --primary-foreground: #090909;
+  --secondary: #29272d;
+  --secondary-foreground: #f2f2f2;
+  --muted: #29272d;
+  --destructive: #ef4444;
+  --input: #3a3a3d;
+  --chart-1: #f2f2f2;
+  --chart-2: #10b981;
+  --chart-3: #a1a1aa;
+  --chart-4: #71717a;
+  --chart-5: #ef4444;
+
+  --radius: 0.625rem;
+
+  --sidebar: #090909;
+  --sidebar-foreground: #f2f2f2;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #090909;
+  --sidebar-accent: #282828;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #282828;
+  --sidebar-ring: #a1a1aa;
 }
 
 @theme inline {
@@ -191,6 +258,7 @@
 
 html {
   color-scheme: light;
+  background-color: var(--app-backdrop);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -211,69 +279,6 @@ body {
   outline-offset: 2px;
 }
 
-html.dark {
-  /* Surfaces: Dark Tone Ink page, adjusted November Storms cards, Vantablack navigation */
-  --background: #111511;
-  --foreground: #ecebe4;
-  --surface: #1c201b;
-  --surface-muted: #262a24;
-  --muted-foreground: #a3a89b;
-  --border: #30352d;
-  --border-strong: #40433b;
-
-  --nav: #000100;
-  --nav-hover: #151914;
-  --nav-active: #40433b;
-  --nav-foreground: #ecebe4;
-  --nav-muted: #9ea395;
-
-  /* Almond Cookie is the highlight; Lightish Green means success; Cricket Green supports */
-  --accent: #eec679;
-  --accent-soft: #eec67924;
-  --accent-foreground: #111511;
-  --success: #60e06e;
-  --success-soft: #60e06e1f;
-  --warning: #f0b35a;
-  --warning-soft: #f0b35a22;
-  --danger: #ff7b73;
-  --danger-soft: #ff7b7322;
-  --danger-foreground: #111511;
-  --info: #84b0e0;
-  --info-soft: #84b0e022;
-  --secondary-accent: #697c68;
-  --btn-secondary-border: #697c68;
-  --btn-primary: #eec679;
-  --btn-primary-hover: #f4d594;
-  --btn-primary-foreground: #111511;
-  --ring: #eec679;
-
-  /* shadcn / base-ui token names used by generated components */
-  --card: #1c201b;
-  --card-foreground: #ecebe4;
-  --popover: #1c201b;
-  --popover-foreground: #ecebe4;
-  --primary: #eec679;
-  --primary-foreground: #111511;
-  --secondary: #40433b;
-  --secondary-foreground: #ecebe4;
-  --muted: #262a24;
-  --destructive: #ff7b73;
-  --input: #40433b;
-  --chart-1: #eec679;
-  --chart-2: #60e06e;
-  --chart-3: #697c68;
-  --chart-4: #84b0e0;
-  --chart-5: #f0b35a;
-  --sidebar: #000100;
-  --sidebar-foreground: #ecebe4;
-  --sidebar-primary: #eec679;
-  --sidebar-primary-foreground: #111511;
-  --sidebar-accent: #40433b;
-  --sidebar-accent-foreground: #ecebe4;
-  --sidebar-border: #30352d;
-  --sidebar-ring: #eec679;
-}
-
 /* Applied for ~250 ms while the theme changes so colours fade instead of snapping. */
 html.theme-transition,
 html.theme-transition *,
@@ -288,7 +293,15 @@ input[type="radio"] {
 }
 
 dialog::backdrop {
-  background: rgb(23 23 26 / 0.55);
+  background: rgb(0 0 0 / 0.6);
+}
+
+::placeholder {
+  color: var(--muted-grey);
+  opacity: 1;
+}
+:disabled {
+  color: var(--muted-grey);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -300,39 +313,6 @@ dialog::backdrop {
 /*
  ---break---
  */
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
 /*
  ---break---
  */
@@ -345,5 +325,85 @@ dialog::backdrop {
   }
   html {
     @apply font-sans;
+  }
+}
+
+/*
+ * Interaction and responsive foundations (apply to every page).
+ * Follows WCAG 2.2 AA and the UI UX Pro Max checklist: touch targets, no input zoom on phones, visible scroll affordance.
+ */
+
+/* Touch screens: controls grow to a comfortable 44px target, and inputs use 16px text so iOS does not zoom the page on focus. */
+@media (pointer: coarse) {
+  button,
+  select,
+  textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]) {
+    min-height: 44px;
+  }
+  button {
+    min-width: 44px;
+  }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+/* Wide tables scroll sideways inside their card. Soft edge shadows show there is more to see; they fade at each end. */
+.table-scroll {
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right / 36px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.14), transparent) left / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.14), transparent) right / 10px 100% no-repeat scroll;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Money and counts line up in columns everywhere, not only where a class was remembered. */
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Long words, emails and reference numbers wrap instead of pushing a card wider than the screen. */
+main {
+  overflow-wrap: break-word;
+}
+main table {
+  overflow-wrap: normal;
+}
+
+/*
+ * Phones (below 640px), list pages. Scoped to the shared filter bar (FilterForm renders role="search") and the shared
+ * DataTable wrapper, so nothing outside those two components is affected.
+ */
+@media (max-width: 639px) {
+  /* Filter bars: every search box and dropdown takes the full row instead of keeping its desktop width. */
+  form[role="search"] :is(input, select):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]) {
+    width: 100%;
+    max-width: none;
+  }
+  form[role="search"] > :is(label, div):not(.sr-only) {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  /* Tables: the first column (the record's name or number) stays in view while the rest scrolls sideways. */
+  .table-scroll :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 46vw;
+    box-shadow: 1px 0 0 var(--border);
+  }
+  .table-scroll td:first-child {
+    background: var(--surface);
   }
 }

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Papa from "papaparse";
+import { loadPapa } from "@/lib/papa";
 import { AlertTriangle, CheckCircle2, FileUp, Pencil, Plus, Power, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -240,6 +240,7 @@ export function ImportRatesButton() {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) return setFileError("The file is larger than 2 MB. Split it into smaller files.");
     if (!/\.(csv|txt)$/i.test(file.name)) return setFileError("Save the sheet as CSV first (Excel: File > Save As > CSV UTF-8), then upload the .csv file.");
+    void loadPapa().then((Papa) => {
     Papa.parse<Record<string, unknown>>(file, {
       header: true, skipEmptyLines: "greedy",
       complete: (res) => {
@@ -250,6 +251,7 @@ export function ImportRatesButton() {
       },
       error: () => setFileError("The file could not be read."),
     });
+  });
   }
   const good = parsed?.rows.filter((r) => !r.errors.length) ?? [];
   const bad = parsed?.rows.filter((r) => r.errors.length) ?? [];

@@ -37,10 +37,13 @@ export function NotificationBell({ userId, isAdmin }: { userId: string; isAdmin:
       .channel(`notifications:${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, () => void load())
       .subscribe();
-    const timer = setInterval(() => void load(), 60_000);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       void sb.removeChannel(channel);
     };
   }, [userId, load]);
@@ -79,7 +82,7 @@ export function NotificationBell({ userId, isAdmin }: { userId: string; isAdmin:
       >
         <Bell className="h-4.5 w-4.5" aria-hidden />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-danger-foreground">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none text-danger-foreground">
             {unread > 99 ? "99+" : unread}
           </span>
         )}

@@ -43,7 +43,7 @@ async function aiSummary(d: BriefingData): Promise<{ summary: string | null; sta
 export function emailText(d: BriefingData, summary: string, appUrl?: string): string {
   const m = d.metrics;
   const lines = [
-    `NAFA Business OS — Morning briefing (${d.istDate})`,
+    `NAFA CRM — Morning briefing (${d.istDate})`,
     "",
     summary,
     "",

@@ -4,24 +4,38 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult, BusinessSettings, Profile } from "@/lib/types";
 
-export type MemberContext = { supabase: SupabaseClient; user: User; profile: Profile };
+/** Only id and email are ever read from the signed-in user. */
+export type SessionUser = Pick<User, "id" | "email">;
+export type MemberContext = { supabase: SupabaseClient; user: SessionUser; profile: Profile; theme: unknown };
 
 /**
  * Resolves the signed-in, *authorised* team member for this request.
  * Returns null reason when there is no session, or when the user has no active profile
  * (they exist in Supabase Auth but were never granted access).
+ *
+ * Page loads (strict = false) verify the session JWT's signature and expiry locally (getClaims): no network call to the
+ * Auth server per navigation. Mutations (strict = true) still ask the Auth server, so a revoked session cannot change
+ * data. Row access is enforced by the database through the same JWT either way.
+ * Profile and theme come from one query (theme_preference may not exist before its migration: retried without it).
  */
-export const getMember = cache(async (): Promise<{ ctx: MemberContext } | { reason: "anonymous" | "no_access" }> => {
+export const getMember = cache(async (strict: boolean = false): Promise<{ ctx: MemberContext } | { reason: "anonymous" | "no_access" }> => {
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return { reason: "anonymous" };
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, is_active")
-    .eq("id", data.user.id)
-    .maybeSingle();
+  let user: SessionUser | null = null;
+  if (strict) {
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data.user) user = { id: data.user.id, email: data.user.email };
+  } else {
+    const { data, error } = await supabase.auth.getClaims();
+    const sub = data?.claims?.sub;
+    if (!error && sub) user = { id: sub, email: typeof data.claims.email === "string" ? data.claims.email : undefined };
+  }
+  if (!user) return { reason: "anonymous" };
+  let res = await supabase.from("profiles").select("id, full_name, role, is_active, theme_preference").eq("id", user.id).maybeSingle();
+  if (res.error) res = await supabase.from("profiles").select("id, full_name, role, is_active").eq("id", user.id).maybeSingle();
+  const profile = res.data as (Profile & { theme_preference?: unknown }) | null;
   if (!profile || !profile.is_active) return { reason: "no_access" };
-  return { ctx: { supabase, user: data.user, profile: profile as Profile } };
+  const { theme_preference, ...rest } = profile;
+  return { ctx: { supabase, user, profile: rest as Profile, theme: theme_preference } };
 });
 
 /** For pages / layouts / route handlers: redirects away unless the user is an authorised member. */
@@ -35,14 +49,14 @@ export async function requireMember(): Promise<MemberContext> {
 export async function authorized<T = undefined>(
   fn: (ctx: MemberContext) => Promise<ActionResult<T>>,
 ): Promise<ActionResult<T>> {
-  const result = await getMember();
+  const result = await getMember(true);
   if ("reason" in result) {
     return {
       ok: false,
       error:
         result.reason === "anonymous"
           ? "Your session has expired. Please sign in again."
-          : "Your account has not been granted access to NAFA Business OS.",
+          : "Your account has not been granted access to NAFA CRM.",
     };
   }
   try {

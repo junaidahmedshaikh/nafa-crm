@@ -3,7 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, FileText, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Presentation, ReceiptText, Settings, Target, X } from "lucide-react";
+import {
+  ChevronDown,
+  FileText,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Presentation,
+  ReceiptText,
+  Settings,
+  Target,
+  X,
+} from "lucide-react";
 import { logout } from "@/lib/actions/auth";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
@@ -22,7 +35,7 @@ function Brand({ name, collapsed }: { name: string; collapsed?: boolean }) {
       )}
     >
       <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-bold text-accent-foreground shadow-xs group-hover:brightness-110"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-nav-foreground text-sm font-bold text-nav shadow-xs group-hover:brightness-110"
         aria-hidden
       >
         N
@@ -30,7 +43,7 @@ function Brand({ name, collapsed }: { name: string; collapsed?: boolean }) {
       {!collapsed && (
         <span className="leading-tight overflow-hidden min-w-0">
           <span className="block text-sm font-semibold tracking-tight text-nav-foreground">
-            NAFA Business OS
+            NAFA CRM
           </span>
           <span className="block max-w-[11.5rem] truncate text-[11px] text-nav-muted font-normal">
             {name}
@@ -93,7 +106,7 @@ function Breadcrumb() {
                 ? "Company Details"
                 : pathname.includes("/contacts/")
                   ? "Contact Details"
-                  : "NAFA Business OS");
+                  : "NAFA CRM");
   return (
     <div className="flex items-center gap-2 text-xs text-muted font-medium">
       <span className="hidden sm:inline text-muted/70">NAFA</span>
@@ -144,6 +157,8 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-background">
+      {/* First tab stop: lets keyboard and screen-reader users jump past the navigation. */}
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-btn-primary focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-btn-primary-foreground">Skip to main content</a>
       {/* Desktop sidebar */}
       <aside
         className={cn(
@@ -173,7 +188,7 @@ export function AppShell({
             )}
           </button>
           {!collapsed && (
-            <p className="mt-2 text-center text-[10px] text-nav-muted/60 font-medium">
+            <p className="mt-2 text-center text-[11px] text-nav-muted/60 font-medium">
               NAFA Events &amp; Activations
             </p>
           )}
@@ -238,7 +253,7 @@ export function AppShell({
                 aria-expanded={createOpen}
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden />
-                <span>Create</span>
+                <span className="hidden min-[380px]:inline">Create</span>
                 <ChevronDown
                   className={cn(
                     "h-3 w-3 text-nav-muted transition-transform",
@@ -250,7 +265,7 @@ export function AppShell({
 
               {createOpen && (
                 <div className="absolute right-0 mt-1.5 w-48 rounded-lg border border-border bg-surface p-1.5 shadow-lg z-40">
-                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
                     Quick Actions
                   </p>
                   <Link
@@ -336,7 +351,7 @@ export function AppShell({
                     </Link>
                   </div>
                   <div className="border-t border-border px-2.5 py-2">
-                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
                       Appearance
                     </p>
                     <ThemeToggle initial={theme} compact />
@@ -360,7 +375,8 @@ export function AppShell({
 
         <main
           id="main"
-          className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1400px] flex-1 px-3 py-5 outline-none min-[380px]:px-4 sm:px-6 sm:py-6 lg:px-8"
         >
           {children}
         </main>

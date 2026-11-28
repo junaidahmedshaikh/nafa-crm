@@ -3,9 +3,9 @@ import { formatINR } from "@/lib/format";
 /** Small dependency-free SVG charts. Green = positive, red = loss/overrun, neutral otherwise. */
 const GREEN = "var(--success)";
 const RED = "var(--danger)";
-const NEUTRAL = "#8a8a94";
+const NEUTRAL = "#71717a";
 const GOLD = "var(--accent)";
-const PALETTE = ["#967026", "#35618f", "#2f7d4f", "#a8661a", "#6b5b95", "#b4332f", "#4a8f8f", "#8a8a94", "#c08a3e", "#5c7a29", "#7a4e7e", "#3f6f9a"];
+const PALETTE = ["#f2f2f2", "#10b981", "#a1a1aa", "#ef4444", "#71717a", "#d4d4d8", "#34d399", "#52525b", "#e4e4e7", "#059669", "#f87171", "#8f8f98"];
 
 const compact = (n: number) => {
   const a = Math.abs(n);

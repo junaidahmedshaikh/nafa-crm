@@ -1,3 +1,5 @@
+import { SignatureSettings } from "@/components/documents/signature-settings";
+import { asAlign, clampWidth } from "@/lib/documents/signature";
 import { DocumentSettingsForm, NumberingForm, type SequenceRow } from "@/components/documents/document-settings-form";
 import { emailConfigured } from "@/lib/documents/email";
 import { PageHeader } from "@/components/ui/layout";
@@ -41,6 +43,10 @@ export default async function DocumentSettingsPage() {
         description={`Company details, bank details, defaults, wording and numbering for quotations, proposals and invoices. Email delivery is ${emailConfigured() ? "configured" : "not configured (see README → Email)"}.`}
       />
       <div className="max-w-4xl space-y-8">
+        <SignatureSettings
+          ready={"signature_width_pt" in s} canEdit={admin} signatoryLabel={s.signatory_label}
+          initial={{ data_uri: s.signature_data_uri ?? null, width_pt: clampWidth(s.signature_width_pt), align: asAlign(s.signature_align), show: s.show_signature !== false }}
+        />
         <DocumentSettingsForm defaults={defaults} canEdit={admin} termsReady={termsReady} />
         <NumberingForm rows={rows} canEdit={admin} />
       </div>

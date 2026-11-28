@@ -3,6 +3,7 @@ import path from "node:path";
 
 export { dmy, esc, escMultiline, longDate, money, qtyText, RUPEE } from "../format";
 import { esc } from "../format";
+import { checkSignatureUri, SIGNATURE_RATIO, type SignatureAlign, type SignatureInfo } from "../signature";
 
 const ASSETS = path.join(process.cwd(), "src", "assets");
 const cache = new Map<string, string>();
@@ -17,7 +18,14 @@ function dataUri(file: string, mime: string): string {
 }
 
 export const logoDataUri = () => dataUri("logo.png", "image/png");
-export const signatureDataUri = () => dataUri("signature.png", "image/png");
+
+/** The signature image in a fixed box (aspect fitted inside, aligned as configured). Re-validated here so only a safe data URI is ever embedded. */
+export function signatureBox(sig: SignatureInfo | null | undefined): string {
+  if (!sig || checkSignatureUri(sig.data_uri)) return "";
+  const w = sig.width_pt, h = Math.round(w * SIGNATURE_RATIO * 10) / 10;
+  return `<div class="sigimg" style="width:${w}pt;height:${h}pt"><img src="${sig.data_uri}" alt="Authorised signature" style="display:block;width:100%;height:100%;object-fit:contain;object-position:${sig.align} bottom"></div>`;
+}
+export const flexAlign = (a: SignatureAlign) => (a === "left" ? "flex-start" : a === "center" ? "center" : "flex-end");
 
 /**
  * Quattrocento Sans is the typeface of the supplied templates (SIL OFL, bundled in src/assets/fonts).

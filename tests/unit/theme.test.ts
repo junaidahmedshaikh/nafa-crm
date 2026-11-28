@@ -14,12 +14,12 @@ describe("theme logic", () => {
     expect(resolveTheme("system", false)).toBe("light");
   });
 
-  it("keeps the existing light look unless someone chooses otherwise", () => {
-    expect(DEFAULT_THEME).toBe("light");
-    expect(readThemeCookie("")).toBe("light");
+  it("starts in the dark look unless someone chooses otherwise", () => {
+    expect(DEFAULT_THEME).toBe("dark");
+    expect(readThemeCookie("")).toBe("dark");
     expect(readThemeCookie("a=1; nafa_theme=dark; b=2")).toBe("dark");
     expect(readThemeCookie("nafa_theme=system")).toBe("system");
-    expect(readThemeCookie("nafa_theme=neon")).toBe("light"); // junk is ignored
+    expect(readThemeCookie("nafa_theme=neon")).toBe("dark"); // junk is ignored
   });
 
   it("pre-paint script sets the class from the cookie, before first paint, and never throws", () => {
@@ -30,7 +30,7 @@ describe("theme logic", () => {
       vm.runInNewContext(THEME_INIT_SCRIPT, ctx);
       return { dark: classes.has("dark"), scheme: root.style.colorScheme };
     };
-    expect(run("", true)).toEqual({ dark: false, scheme: "light" }); // no saved choice: stays light even on a dark device
+    expect(run("", false)).toEqual({ dark: true, scheme: "dark" }); // no saved choice: dark, whatever the device prefers
     expect(run("nafa_theme=dark", false)).toEqual({ dark: true, scheme: "dark" });
     expect(run("nafa_theme=light", true)).toEqual({ dark: false, scheme: "light" });
     expect(run("nafa_theme=system", true)).toEqual({ dark: true, scheme: "dark" });
@@ -51,7 +51,7 @@ function tokens(selector: string): Record<string, string> {
 }
 type RGB = [number, number, number];
 const light = tokens(":root");
-const dark = { ...light, ...tokens(".dark") };
+const dark = { ...light, ...tokens("html.dark") };
 
 function parse(v: string, over?: RGB): RGB {
   const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(v);
@@ -122,13 +122,18 @@ describe("colour contrast (WCAG AA) from the real design tokens", () => {
     });
   }
 
-  it("dark theme uses the approved palette for its main surfaces and highlights", () => {
-    expect(dark["background"].toLowerCase()).toBe("#111511"); // Dark Tone Ink
-    expect(dark["nav"].toLowerCase()).toBe("#000100"); // Vantablack
-    expect(dark["accent"].toLowerCase()).toBe("#eec679"); // Almond Cookie
-    expect(dark["success"].toLowerCase()).toBe("#60e06e"); // Lightish Green
-    expect(dark["border-strong"].toLowerCase()).toBe("#40433b"); // November Storms
-    expect(dark["secondary-accent"].toLowerCase()).toBe("#697c68"); // Cricket Green
-    expect(dark["foreground"].toLowerCase()).not.toBe("#ffffff"); // soft off-white, not pure white
+  it("uses the approved charcoal-black palette for surfaces, text and status colours", () => {
+    const v = (k: string) => dark[k].toLowerCase();
+    expect(v("nav")).toBe("#090909"); // Pure Black: sidebar & navigation
+    expect(v("background")).toBe("#101010"); // Obsidian Black: main content
+    expect(v("surface")).toBe("#191919"); // Graphite: cards & panels
+    expect(v("border")).toBe("#282828"); // Dark Border
+    expect(v("app-backdrop")).toBe("#29272d"); // Deep Charcoal: application background
+    expect(v("foreground")).toBe("#f2f2f2"); // Smoke White: primary text
+    expect(v("muted-foreground")).toBe("#a1a1aa"); // Silver Grey: secondary text
+    expect(v("muted-grey")).toBe("#71717a"); // Muted Grey: icons, placeholders, disabled
+    expect(v("success")).toBe("#10b981"); // Emerald Green
+    expect(v("danger")).toBe("#ef4444"); // Soft Red
+    expect(v("nav-foreground")).toBe("#ffffff"); // White: active items
   });
 });

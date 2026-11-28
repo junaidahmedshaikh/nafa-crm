@@ -8,8 +8,8 @@ export const THEME_PREFERENCES = ["light", "dark", "system"] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 export type ResolvedTheme = "light" | "dark";
 
-/** Nobody's existing look changes: until someone chooses otherwise the theme stays light. */
-export const DEFAULT_THEME: ThemePreference = "light";
+/** The charcoal-black look is the default; anyone can switch to Light or System default. */
+export const DEFAULT_THEME: ThemePreference = "dark";
 
 export const THEME_LABELS: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "System default" };
 

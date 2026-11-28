@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Papa from "papaparse";
+import { loadPapa } from "@/lib/papa";
 import { toast } from "sonner";
 import { GroupPicker, type GroupOption } from "@/components/email/group-picker";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export function ContactsTable({ rows, total, q, archived, groups, isAdmin = fals
   function exportSelected() {
     start(async () => {
       if (!allMatching) {
-        const csv = Papa.unparse(rows.filter((r) => picked.has(r.id)).map((r) => ({ name: r.full_name, designation: r.designation ?? "", company: r.company_name ?? "", email: r.email ?? "", phone: r.phone ?? "" })));
+        const csv = (await loadPapa()).unparse(rows.filter((r) => picked.has(r.id)).map((r) => ({ name: r.full_name, designation: r.designation ?? "", company: r.company_name ?? "", email: r.email ?? "", phone: r.phone ?? "" })));
         download(csv); return;
       }
       const r = await exportContacts(selection());

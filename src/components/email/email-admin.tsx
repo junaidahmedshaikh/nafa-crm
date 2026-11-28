@@ -45,7 +45,7 @@ export function TemplateManager({ templates, signatureHtml }: { templates: Tpl[]
         <ul className="divide-y divide-border">
           {templates.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-              <div className="min-w-0"><p className="font-medium">{t.name} {t.is_system && <span className="ml-1 rounded bg-foreground/5 px-1.5 py-0.5 text-[10px] text-muted">NAFA</span>}</p><p className="truncate text-xs text-muted">{t.subject}</p></div>
+              <div className="min-w-0"><p className="font-medium">{t.name} {t.is_system && <span className="ml-1 rounded bg-foreground/5 px-1.5 py-0.5 text-[11px] text-muted">NAFA</span>}</p><p className="truncate text-xs text-muted">{t.subject}</p></div>
               <div className="flex gap-1">
                 {!t.is_system && <Button size="sm" onClick={() => setEdit({ id: t.id, name: t.name, category: t.category, subject: t.subject, bodyHtml: t.body_html })}><Pencil className="h-3.5 w-3.5" aria-hidden />Edit</Button>}
                 <Button size="sm" disabled={pending} onClick={() => run(() => duplicateTemplate(t.id), "Template duplicated")}><Copy className="h-3.5 w-3.5" aria-hidden />Duplicate</Button>

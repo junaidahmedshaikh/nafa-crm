@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { DocStatusBadge } from "@/components/documents/status-badge";
 import { ProposalActions } from "@/components/documents/doc-actions";
+import { DocumentSignature } from "@/components/documents/document-signature";
 import { Card, CardHeader, DetailList, PageHeader } from "@/components/ui/layout";
 import { requireMember } from "@/lib/auth";
+import type { SignatureMode } from "@/lib/documents/signature";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 import { missingSections } from "@/lib/documents/build";
-import { getActivity, getEmails, getProposalFull } from "@/lib/documents/repo";
+import { getActivity, getDocSettings, getEmails, getProposalFull } from "@/lib/documents/repo";
 
 export const metadata = { title: "Proposal" };
 
@@ -18,6 +20,7 @@ export default async function ProposalDetailPage({ params }: PageProps<"/proposa
   const full = await getProposalFull(supabase, id);
   if (!full) notFound();
   const { row } = full;
+  const settings = await getDocSettings();
   const [activity, emails] = await Promise.all([getActivity(supabase, "proposal", id), getEmails(supabase, "proposal", id)]);
   const missing =
     row.status === "draft" ? missingSections(full.sections, (i) => full.attachments.filter((a) => a.section_id === full.sections[i].id).length) : [];
@@ -47,9 +50,14 @@ export default async function ProposalDetailPage({ params }: PageProps<"/proposa
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="overflow-hidden">
           <CardHeader title="Document" action={<span className="text-xs text-muted">Live PDF{row.status !== "draft" ? " · issued snapshot" : " · draft"}</span>} />
-          <iframe title="Proposal PDF" src={`/api/documents/proposal/${id}/pdf#toolbar=0&navpanes=0`} className="h-[1100px] w-full bg-surface-muted" />
+          <iframe key={String(row.updated_at)} title="Proposal PDF" src={`/api/documents/proposal/${id}/pdf#toolbar=0&navpanes=0`} className="h-[75dvh] min-h-[480px] w-full xl:h-[1100px] bg-surface-muted" />
         </Card>
         <div className="space-y-6">
+          <DocumentSignature
+            type="proposal" id={id} editable={row.status === "draft"} ready={"signature_mode" in row}
+            mode={(row.signature_mode as SignatureMode | undefined) ?? "default"} customUri={(row.signature_data_uri as string | null | undefined) ?? null}
+            companyHasSignature={!!settings.signature_data_uri} companyOn={settings.show_signature !== false}
+          />
           <Card>
             <CardHeader title="Summary" />
             <div className="p-5">
@@ -77,7 +85,7 @@ export default async function ProposalDetailPage({ params }: PageProps<"/proposa
                       <div className="h-20 w-full rounded-md bg-surface border border-border flex items-center justify-center text-xs text-muted">Image</div>
                     )}
                     <p className="mt-1.5 truncate text-[11px] font-medium text-foreground">{att.filename}</p>
-                    <p className="text-[10px] text-muted">{Math.round(att.size_bytes / 1024)} KB</p>
+                    <p className="text-[11px] text-muted">{Math.round(att.size_bytes / 1024)} KB</p>
                   </div>
                 ))}
               </div>

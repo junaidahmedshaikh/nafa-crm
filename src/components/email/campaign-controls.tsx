@@ -22,7 +22,7 @@ export function CampaignControls({ id, status, isAdmin, tested, readyRecipients 
   // Refresh the numbers while a campaign is active. (This only redraws the page; sending is done by the server-side queue.)
   useEffect(() => {
     if (status !== "sending" && status !== "scheduled") return;
-    const t = setInterval(() => router.refresh(), 10000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 10000);
     return () => clearInterval(t);
   }, [status, router]);
 

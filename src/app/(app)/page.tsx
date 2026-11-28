@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -95,9 +97,17 @@ function Metric({
   );
 }
 
+/** Secondary panels stream in after the headline numbers instead of holding the whole page back. */
+async function ReceivablesPanel({ supabase }: { supabase: SupabaseClient }) {
+  const receivables = await listReceivables(supabase, 60).catch(() => []);
+  return <PendingPayments receivables={receivables} />;
+}
+
+const PanelSkeleton = ({ h = "h-28" }: { h?: string }) => <div className={`mb-6 animate-pulse rounded-lg bg-foreground/5 ${h}`} role="status" aria-label="Loading" />;
+
 export default async function DashboardPage() {
   const { supabase } = await requireMember();
-  const [d, receivables] = await Promise.all([getDashboardData(supabase), listReceivables(supabase, 60).catch(() => [])]);
+  const d = await getDashboardData(supabase);
   const now = new Date();
   const { end: todayEnd } = istDayBounds(now);
   const maxCount = Math.max(1, ...d.pipeline.map((p) => p.count));
@@ -121,8 +131,8 @@ export default async function DashboardPage() {
         }
       />
 
-      <DashboardBriefing supabase={supabase} />
-      <PendingPayments receivables={receivables} />
+      <Suspense fallback={<PanelSkeleton h="h-40" />}><DashboardBriefing supabase={supabase} /></Suspense>
+      <Suspense fallback={<PanelSkeleton />}><ReceivablesPanel supabase={supabase} /></Suspense>
 
       {/* Financial & Document Metrics */}
       <div className="mb-6">

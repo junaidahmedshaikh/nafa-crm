@@ -6,12 +6,15 @@ import type {
 import { amountInWords } from "./words";
 import { resolveInvoiceTerms, type TermsSettings } from "./invoice-terms";
 import { longDate } from "./templates/base";
+import { asAlign, checkSignatureUri, clampWidth, type SignatureInfo } from "./signature";
 import { PROPOSAL_SECTION_TITLES } from "./schemas";
 
 /** Row of public.document_settings. */
 export type DocSettings = {
   company_name: string; company_email: string; company_phone: string; company_website: string; company_location: string; company_gstin: string | null;
   signatory_label: string;
+  /** Columns from the signature migration; all optional so the app still runs before it is applied. */
+  show_signature?: boolean; signature_data_uri?: string | null; signature_width_pt?: number | null; signature_align?: string | null;
   bank_account_holder: string; bank_name: string; bank_account_number: string; bank_ifsc: string; bank_upi_id: string;
   default_agency_fee_enabled: boolean; default_agency_fee_rate: number | string;
   default_quotation_tax_mode: "none" | "cgst_sgst" | "igst"; default_invoice_tax_mode: "none" | "cgst_sgst" | "igst"; default_tax_rate: number | string;
@@ -20,9 +23,21 @@ export type DocSettings = {
   invoice_payment_terms: string; invoice_notes: string; gst_declaration_enabled: boolean; gst_declaration: string;
 } & TermsSettings;
 
-export const settingsToCompany = (s: DocSettings): CompanyInfo => ({
+/** Per-document signature choice (columns on quotations / invoices / proposals). */
+export type SignatureOverride = { signature_mode?: string | null; signature_data_uri?: string | null };
+
+/** The signature to print: the document's own upload, nothing, or the company default (when switched on). Never a built-in image. */
+export function resolveSignature(s: DocSettings, o?: SignatureOverride | null): SignatureInfo | null {
+  const width_pt = clampWidth(s.signature_width_pt), align = asAlign(s.signature_align);
+  if (o?.signature_mode === "off") return null;
+  if (o?.signature_mode === "custom") return o.signature_data_uri && !checkSignatureUri(o.signature_data_uri) ? { data_uri: o.signature_data_uri, width_pt, align } : null;
+  if (s.show_signature === false || !s.signature_data_uri || checkSignatureUri(s.signature_data_uri)) return null;
+  return { data_uri: s.signature_data_uri, width_pt, align };
+}
+
+export const settingsToCompany = (s: DocSettings, o?: SignatureOverride | null): CompanyInfo => ({
   name: s.company_name, email: s.company_email, phone: s.company_phone, website: s.company_website, location: s.company_location,
-  gstin: s.company_gstin, signatory_label: s.signatory_label,
+  gstin: s.company_gstin, signatory_label: s.signatory_label, signature: resolveSignature(s, o),
 });
 export const settingsToBank = (s: DocSettings): BankDetails => ({
   account_holder: s.bank_account_holder, bank_name: s.bank_name, account_number: s.bank_account_number, ifsc: s.bank_ifsc, upi_id: s.bank_upi_id,
@@ -51,7 +66,7 @@ export const clientInfo = (c: ClientLike): ClientInfo & { contact_person?: strin
 // ---------------------------------------------------------------------------
 // Quotation
 // ---------------------------------------------------------------------------
-type QuotationLike = ClientLike & {
+type QuotationLike = ClientLike & SignatureOverride & {
   event_type?: string | null; event_name?: string | null; event_date_text?: string | null; event_location?: string | null; reference_text?: string | null;
   quotation_date: string; valid_until: string | null; terms: string[];
   config: CalcConfig; items: ItemLike[];
@@ -68,7 +83,7 @@ export function assembleQuotation(d: QuotationLike, meta: { number: string | nul
     kind: "quotation", number: meta.number, status: meta.status, date: d.quotation_date, valid_until: d.valid_until,
     client: clientInfo(d),
     event: { type: d.event_type ?? "", name: d.event_name ?? "", date_text: d.event_date_text ?? "", location: d.event_location ?? "", reference: d.reference_text ?? "" },
-    items: d.items.map(toDocItem), config: d.config, calc, milestones, terms: d.terms.filter((t) => t.trim()), company: settingsToCompany(settings),
+    items: d.items.map(toDocItem), config: d.config, calc, milestones, terms: d.terms.filter((t) => t.trim()), company: settingsToCompany(settings, d),
   };
 }
 
@@ -84,7 +99,7 @@ const dbItemToLike = (i: DbItem): ItemLike => ({
   discount: i.discount_type && i.discount_value != null && Number(i.discount_value) > 0 ? { type: i.discount_type, value: i.discount_value } : null,
 });
 
-export type QuotationRow = ClientLike & {
+export type QuotationRow = ClientLike & SignatureOverride & {
   id: string; number: string | null; status: string; lead_id: string | null; company_id: string | null; contact_id: string | null;
   event_type: string; event_name: string; event_date_text: string; event_location: string; reference_text: string;
   quotation_date: string; valid_until: string | null; config: unknown; terms: string[]; notes: string; updated_at: string; grand_total: number | string;
@@ -106,7 +121,7 @@ export function quotationFromRows(q: QuotationRow, items: DbItem[], milestones: 
 // ---------------------------------------------------------------------------
 // Invoice
 // ---------------------------------------------------------------------------
-type InvoiceLike = ClientLike & {
+type InvoiceLike = ClientLike & SignatureOverride & {
   project_name?: string | null; project_location?: string | null; project_date_text?: string | null; quotation_number?: string | null; place_of_supply?: string | null;
   invoice_date: string; due_date: string | null; config: CalcConfig; items: ItemLike[]; payment_terms_text?: string | null; notes_text?: string | null; terms_type?: string | null;
 };
@@ -126,14 +141,14 @@ export function assembleInvoice(
     // The no-GST declaration is printed only when no GST is being charged AND the company has enabled it.
     gst_declaration: d.config.tax.mode === "none" && s.gst_declaration_enabled && s.gst_declaration.trim() ? s.gst_declaration : null,
     terms: resolveInvoiceTerms(s, d.terms_type),
-    bank: settingsToBank(s), company: settingsToCompany(s),
+    bank: settingsToBank(s), company: settingsToCompany(s, d),
   };
 }
 
 export const invoiceFromInput = (i: InvoiceInput, meta: { number: string | null; state: "draft" | "issued" | "cancelled" }, received: number, today: string, s: DocSettings) =>
   assembleInvoice({ ...i, config: i.config as CalcConfig }, meta, received, today, s);
 
-export type InvoiceRow = ClientLike & {
+export type InvoiceRow = ClientLike & SignatureOverride & {
   id: string; number: string | null; state: "draft" | "issued" | "cancelled"; quotation_id: string | null; lead_id: string | null; company_id: string | null; contact_id: string | null;
   project_name: string; project_location: string; project_date_text: string; quotation_number: string; place_of_supply: string;
   invoice_date: string; due_date: string | null; config: unknown; payment_terms_text: string; notes_text: string; terms_type?: string; updated_at: string; grand_total: number | string;
@@ -155,13 +170,13 @@ export function invoiceFromRows(inv: InvoiceRow, items: DbItem[], received: numb
 // ---------------------------------------------------------------------------
 // Proposal
 // ---------------------------------------------------------------------------
-export type ProposalRow = ClientLike & {
+export type ProposalRow = ClientLike & SignatureOverride & {
   id: string; number: string | null; status: string; title: string; proposal_date: string; quotation_id: string | null; commercial_mode: "none" | "linked" | "manual";
   commercial_note: string; updated_at: string; snapshot: ProposalRender | null; lead_id: string | null; company_id: string | null; contact_id: string | null; revision_of: string | null;
 };
 
 export function assembleProposal(
-  p: { title: string; proposal_date: string; client: ClientLike; commercial_mode: "none" | "linked" | "manual"; commercial_note: string | null },
+  p: { title: string; proposal_date: string; client: ClientLike; commercial_mode: "none" | "linked" | "manual"; commercial_note: string | null; signature?: SignatureOverride | null },
   meta: { number: string | null; status: string },
   sections: ProposalSectionRender[],
   linked: QuotationRender | null,
@@ -176,7 +191,7 @@ export function assembleProposal(
   } else if (p.commercial_mode === "manual") {
     commercial = { items: [], calc: null, manual_note: p.commercial_note ?? "" };
   }
-  return { kind: "proposal", number: meta.number, status: meta.status, date: p.proposal_date, title: p.title, client: clientInfo(p.client), sections, commercial, company: settingsToCompany(s) };
+  return { kind: "proposal", number: meta.number, status: meta.status, date: p.proposal_date, title: p.title, client: clientInfo(p.client), sections, commercial, company: settingsToCompany(s, p.signature) };
 }
 
 export const proposalFromInput = (

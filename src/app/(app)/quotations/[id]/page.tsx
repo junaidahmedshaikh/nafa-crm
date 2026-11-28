@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocStatusBadge } from "@/components/documents/status-badge";
 import { QuotationActions } from "@/components/documents/doc-actions";
+import { DocumentSignature } from "@/components/documents/document-signature";
 import { Card, CardHeader, DetailList, EmptyState, PageHeader } from "@/components/ui/layout";
 import { requireMember } from "@/lib/auth";
+import type { SignatureMode } from "@/lib/documents/signature";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 import { quotationFromRows } from "@/lib/documents/build";
 import { getActivity, getDocSettings, getEmails, getQuotationFull, todayIST } from "@/lib/documents/repo";
@@ -51,9 +53,14 @@ export default async function QuotationDetailPage({ params }: PageProps<"/quotat
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="overflow-hidden">
           <CardHeader title="Document" action={<span className="text-xs text-muted">Live PDF{row.status !== "draft" ? " · issued snapshot" : " · draft"}</span>} />
-          <iframe title="Quotation PDF" src={`/api/documents/quotation/${id}/pdf#toolbar=0&navpanes=0`} className="h-[1100px] w-full bg-surface-muted" />
+          <iframe key={String(row.updated_at)} title="Quotation PDF" src={`/api/documents/quotation/${id}/pdf#toolbar=0&navpanes=0`} className="h-[75dvh] min-h-[480px] w-full xl:h-[1100px] bg-surface-muted" />
         </Card>
         <div className="space-y-6">
+          <DocumentSignature
+            type="quotation" id={id} editable={row.status === "draft"} ready={"signature_mode" in row}
+            mode={(row.signature_mode as SignatureMode | undefined) ?? "default"} customUri={(row.signature_data_uri as string | null | undefined) ?? null}
+            companyHasSignature={!!settings.signature_data_uri} companyOn={settings.show_signature !== false}
+          />
           <Card>
             <CardHeader title="Summary" />
             <div className="p-5">

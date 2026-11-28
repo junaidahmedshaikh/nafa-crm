@@ -10,6 +10,8 @@ export type CompanyInfo = {
   location: string;
   gstin: string | null;
   signatory_label: string; // "For NAFA Events & Activations"
+  /** The resolved signature to print (company default or a per-document one); null/absent = none. */
+  signature?: import("./signature").SignatureInfo | null;
 };
 
 export type BankDetails = {

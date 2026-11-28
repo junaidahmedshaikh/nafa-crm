@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Papa from "papaparse";
+import { loadPapa } from "@/lib/papa";
 import { Download, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { GroupPicker, type GroupOption } from "@/components/email/group-picker";
@@ -32,7 +32,8 @@ const headerKey = (h: string) => {
 type Row = Record<string, string>;
 type Result = { created: number; existing: number; invalid: number; assigned: number; groupsCreated: number };
 
-function downloadTemplate() {
+async function downloadTemplate() {
+  const Papa = await loadPapa();
   const sample = [TEMPLATE_COLS, ["Priya Sharma", "priya@example.com", "+91 98200 00000", "Sharma Weddings", "Founder", "Wedding planning", "Mumbai", "Maharashtra", "https://example.com", "wedding_planners", "Wedding Planners; Mumbai Prospects"]];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([Papa.unparse(sample)], { type: "text/csv" }));
@@ -59,6 +60,7 @@ export function ContactImport({ groups = [] }: { groups?: GroupOption[] }) {
     setResult(null);
     if (file.size > 5 * 1024 * 1024) return void toast.error("That file is too large (5 MB maximum).");
     if (!/\.(csv|txt)$/i.test(file.name) && file.type !== "text/csv") return void toast.error("Please choose a .csv file. In Excel or Google Sheets use File → Save as / Download → CSV.");
+    void loadPapa().then((Papa) => {
     Papa.parse<Row>(file, {
       header: true, skipEmptyLines: "greedy", transformHeader: headerKey,
       complete: (r) => {
@@ -69,6 +71,7 @@ export function ContactImport({ groups = [] }: { groups?: GroupOption[] }) {
       },
       error: () => toast.error("That file could not be read."),
     });
+  });
   }
 
   // Client-side checks so problems are visible before anything is written.

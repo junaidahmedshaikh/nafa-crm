@@ -27,8 +27,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // getUser() validates the token with the Auth server (getSession() would trust the cookie).
-  const { data } = await supabase.auth.getUser();
+  // getClaims() verifies the token's signature and expiry locally (and refreshes it when expired): no network round trip to the
+  // Auth server on every request. Server actions re-verify with getUser(); the database enforces RLS from the same JWT.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const data = { user: claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null };
   // /unsubscribe/* is the public opt-out page (needs an unguessable token). /api/cron/* is called by the scheduler without a session; each handler authenticates with CRON_SECRET itself.
   const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname === p) || request.nextUrl.pathname.startsWith("/api/cron/")
     || request.nextUrl.pathname.startsWith("/unsubscribe/") || request.nextUrl.pathname.startsWith("/api/unsubscribe/") || request.nextUrl.pathname === "/api/webhooks/resend";

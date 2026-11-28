@@ -1,4 +1,4 @@
-import { dmy, esc, escMultiline, htmlDocument, logoDataUri, money, qtyText, RUPEE, signatureDataUri } from "./base";
+import { dmy, esc, escMultiline, htmlDocument, logoDataUri, money, qtyText, RUPEE, signatureBox, flexAlign } from "./base";
 import type { InvoiceRender, RenderOptions } from "../types";
 
 /**
@@ -71,10 +71,10 @@ tr{break-inside:avoid}
 .tc ol{margin:0;padding:0 0 0 9pt;width:440pt}
 .tc li{font-size:5.8pt;line-height:6.9pt;color:#6e6e6e;margin-top:1.6pt;break-inside:avoid}
 .tc li b{color:#111;font-weight:700}
-.sig{position:relative;height:50pt;margin-top:.6pt;break-inside:avoid}
-.sig img{position:absolute;left:424.5pt;top:0;width:17pt;height:21.8pt}
-.sig .f{letter-spacing:.02em;position:absolute;right:2.5pt;top:25.7pt;font-weight:700;font-size:7.5pt;color:#111;white-space:nowrap}
-.sig .s{position:absolute;right:2.5pt;top:42.3pt;font-size:6.7pt;color:#6e6e6e;white-space:nowrap}
+.sig{display:flex;flex-direction:column;margin-top:.6pt;padding:0 2.5pt 0 15.4pt;break-inside:avoid}
+.sig .blank{height:36pt}
+.sig .f{letter-spacing:.02em;margin-top:3pt;font-weight:700;font-size:7.5pt;color:#111;white-space:nowrap}
+.sig .s{margin-top:3pt;font-size:6.7pt;color:#6e6e6e;white-space:nowrap}
 .foot{text-align:center;margin-top:auto;padding-top:24.1pt;padding-left:12.8pt;break-inside:avoid}
 .foot .ty{font-size:7.5pt;color:#6e6e6e;line-height:1.103}
 .foot .co{white-space:pre;font-size:6.7pt;color:#6e6e6e;margin-top:8.2pt;line-height:1.103}
@@ -114,7 +114,9 @@ export function renderInvoiceHtml(d: InvoiceRender, opts: RenderOptions = {}): s
       [`CGST (${RUPEE})`, ph("[If applicable]")], [`SGST (${RUPEE})`, ph("[If applicable]")], [`IGST (${RUPEE})`, ph("[If applicable]")], [`Other Charges (${RUPEE})`, ph("[If applicable]")],
     );
   }
-  const MIN_ROWS = 10;
+  // Blank filler rows keep the reference look; fewer of them when a signature is printed, so everything still fits on one page.
+  const sig = REF ? null : d.company.signature;
+  const MIN_ROWS = REF ? 10 : sig ? 7 : 9;
   const rows = d.items
     .map((it, i) => {
       const line = calc.lines[i];
@@ -203,7 +205,7 @@ ${terms.specific.length ? `<div class="grp"><div class="gh">${esc(terms.type_tit
 </div>
 <div class="sec nt"><div class="lblb">Notes / Declaration</div><p>${escMultiline(notes)}</p></div>
 ${termsHtml}
-<div class="sig"><img src="${signatureDataUri()}" alt=""><div class="f">${esc(co.signatory_label)}</div><div class="s">Authorised Signatory</div></div>
+<div class="sig" style="align-items:${flexAlign(sig?.align ?? "right")}">${sig ? signatureBox(sig) : '<div class="blank"></div>'}<div class="f">${esc(co.signatory_label)}</div><div class="s">Authorised Signatory</div></div>
 <div class="foot"><div class="ty">Thank you for your business.</div>
 <div class="co">${esc(co.name)}&nbsp;&nbsp;|&nbsp;&nbsp;${esc(co.email)}&nbsp;&nbsp;|&nbsp;&nbsp;${esc(co.phone)}&nbsp;&nbsp;|&nbsp;&nbsp;${esc(site ? `www.${site.replace(/^www\./, "")}` : "")}</div></div>
 </div>`;

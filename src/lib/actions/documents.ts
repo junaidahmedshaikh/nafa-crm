@@ -20,6 +20,7 @@ import {
   sendEmailSchema, type DocumentSettingsValues, type InvoiceFormValues, type InvoiceInput, type ProposalFormValues, type QuotationFormValues,
   type QuotationInput,
 } from "@/lib/documents/schemas";
+import { checkSignatureUri, SIGNATURE_ALIGNS, SIGNATURE_MODES, SIGNATURE_WIDTH, type SignatureAlign, type SignatureMode } from "@/lib/documents/signature";
 import { onInvoiceCancelled, onInvoicePayment } from "@/lib/scheduled/alerts";
 import { limitUser, TOO_MANY } from "@/lib/rate-limit";
 import { fail, friendlyDbError, isUuid, refresh } from "./util";
@@ -677,5 +678,51 @@ export async function sendDocumentEmail(
       p_type: type, p_id: id, p_action: "emailed", p_summary: `Emailed to ${to}${copies ? ` (+${copies} in CC/BCC)` : ""}`, p_meta: { provider_id: result.providerId },
     });
     return { ok: true, data: { providerId: result.providerId, logged } };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Signatures
+// ---------------------------------------------------------------------------
+const SIGNATURE_MIGRATION = "Signatures need a one-time database update (supabase/migrations/20261128000001_signature_upload.sql). Run it in the Supabase SQL editor, then try again.";
+const signatureDbMessage = (e: { code?: string; message: string }) =>
+  e.code === "42703" || e.code === "PGRST204" || /signature_/.test(e.message) && /column|schema cache/i.test(e.message) ? SIGNATURE_MIGRATION : dbMessage(e);
+
+/** Company-wide signature: the image (undefined = keep the saved one, null = remove it), its size and alignment, and the master on/off switch. */
+export async function saveCompanySignature(v: { data_uri?: string | null; width_pt: number; align: string; show: boolean }): Promise<ActionResult> {
+  return authorized(async ({ supabase, profile }) => {
+    if (profile.role !== "admin") return fail("Only an administrator can change the company signature.");
+    if (v.data_uri) { const bad = checkSignatureUri(v.data_uri); if (bad) return fail(bad, { signature: bad }); }
+    if (!SIGNATURE_ALIGNS.includes(v.align as SignatureAlign)) return fail("Choose left, centre or right alignment.", { align: "Invalid alignment" });
+    const w = Math.round(Number(v.width_pt));
+    if (!Number.isFinite(w) || w < SIGNATURE_WIDTH.min || w > SIGNATURE_WIDTH.max) return fail(`Width must be between ${SIGNATURE_WIDTH.min} and ${SIGNATURE_WIDTH.max} pt.`, { width: "Out of range" });
+    const patch: Record<string, unknown> = { signature_width_pt: w, signature_align: v.align, show_signature: !!v.show };
+    if (v.data_uri !== undefined) patch.signature_data_uri = v.data_uri;
+    const { data, error } = await supabase.from("document_settings").update(patch).eq("id", true).select("id").maybeSingle();
+    if (error) return fail(signatureDbMessage(error));
+    if (!data) return fail("The signature could not be saved (no permission).");
+    refresh(["/settings/documents", "/quotations", "/invoices", "/proposals"]);
+    return { ok: true };
+  });
+}
+
+/** Per-document choice while the document is still a draft: company default, none, or this document's own image. */
+export async function setDocumentSignature(type: DocType, id: string, v: { mode: string; data_uri?: string | null }): Promise<ActionResult> {
+  return authorized(async ({ supabase }) => {
+    if (!isUuid(id) || !(type in BASE)) return fail("Document not found.");
+    if (!SIGNATURE_MODES.includes(v.mode as SignatureMode)) return fail("Choose how the signature should appear.");
+    if (v.mode === "custom") {
+      if (!v.data_uri) return fail("Upload a signature image for this document.", { signature: "Upload an image" });
+      const bad = checkSignatureUri(v.data_uri);
+      if (bad) return fail(bad, { signature: bad });
+    }
+    const table = { quotation: "quotations", invoice: "invoices", proposal: "proposals" }[type];
+    const stateCol = type === "invoice" ? "state" : "status";
+    const { data, error } = await supabase.from(table)
+      .update({ signature_mode: v.mode, signature_data_uri: v.mode === "custom" ? v.data_uri : null, updated_at: new Date().toISOString() }).eq("id", id).eq(stateCol, "draft").select("id").maybeSingle();
+    if (error) return fail(signatureDbMessage(error));
+    if (!data) return fail("Only draft documents can change their signature. An issued document keeps the signature it was issued with.");
+    refresh([`${BASE[type]}/${id}`]);
+    return { ok: true };
   });
 }

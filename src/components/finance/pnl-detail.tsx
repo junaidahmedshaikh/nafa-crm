@@ -33,7 +33,7 @@ export function PnlExpenseDetail({ groups, total, itemCount, budgetBy }: { group
                       <div className="min-w-0">
                         <p className="font-medium">
                           {l.title}
-                          {l.source === "reimbursement" && <span className="ml-2 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted">Reimbursement</span>}
+                          {l.source === "reimbursement" && <span className="ml-2 rounded-full border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted">Reimbursement</span>}
                         </p>
                         <p className="text-xs text-muted">
                           {formatDate(l.date)}

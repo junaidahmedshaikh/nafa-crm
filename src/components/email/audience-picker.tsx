@@ -61,7 +61,7 @@ export function AudiencePicker({ value, onChange, groups }: { value: AudienceFil
                 {groups.map((g) => (
                   <li key={g.id}>
                     <label className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm", selected.includes(g.id) ? "border-accent bg-accent-soft/40" : "border-border hover:bg-surface-muted")}>
-                      <span className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(g.id)} onChange={() => toggleGroup(g.id)} />{g.name}{g.type === "dynamic" && <span className="rounded bg-foreground/5 px-1.5 text-[10px] text-muted">dynamic</span>}</span>
+                      <span className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(g.id)} onChange={() => toggleGroup(g.id)} />{g.name}{g.type === "dynamic" && <span className="rounded bg-foreground/5 px-1.5 text-[11px] text-muted">dynamic</span>}</span>
                       <span className="text-xs text-muted tabular-nums">{g.contacts} contacts · {g.eligible} emailable</span>
                     </label>
                   </li>
