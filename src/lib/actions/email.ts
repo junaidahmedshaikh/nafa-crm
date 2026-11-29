@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { authorized } from "@/lib/auth";
 import { fail, friendlyDbError, isUuid, refresh } from "@/lib/actions/util";
+import { freeMailMessage, isFreeMailAddress } from "@/lib/email/sender";
 import { isValidEmail, normalizeEmail, resolveAudience, type AudienceFilters } from "@/lib/email/audience";
 import { composeEmail, type CampaignContent } from "@/lib/email/compose";
 import { rebuildRecipients } from "@/lib/email/recipients";
@@ -91,6 +92,7 @@ export async function saveCampaignDraft(input: CampaignInput): Promise<ActionRes
     if (!p.success) return fail(p.error.issues[0]?.message ?? "Please check the campaign details.");
     const d = p.data;
     for (const [label, v] of [["Sender email", d.senderEmail], ["Reply-to email", d.replyTo]] as const) if (v && !isValidEmail(v)) return fail(`${label} is not a valid email address.`);
+    if (d.senderEmail && isFreeMailAddress(d.senderEmail)) return fail(freeMailMessage(d.senderEmail, "settings"), { senderEmail: "Use your business domain" });
     const values = {
       name: d.name, objective: d.objective, subject: d.subject, body_html: sanitizeEmailHtml(d.bodyHtml), style: d.style,
       sender_name: d.senderName, sender_email: d.senderEmail, reply_to: d.replyTo, audience: d.audience, fallbacks: d.fallbacks,
@@ -324,7 +326,7 @@ export async function removeSuppression(id: string): Promise<ActionResult> {
 
 const settingsSchema = z.object({
   sender_name: z.string().trim().min(1).max(120),
-  sender_email: z.string().trim().max(254).refine((v) => v === "" || isValidEmail(v), "Enter a valid sender email"),
+  sender_email: z.string().trim().max(254).refine((v) => v === "" || isValidEmail(v), "Enter a valid sender email").refine((v) => !isFreeMailAddress(v), freeMailMessage("gmail.com", "settings")),
   reply_to: z.string().trim().max(254).refine((v) => v === "" || isValidEmail(v), "Enter a valid reply-to email"),
   postal_address: z.string().trim().max(500),
   signature_html: z.string().max(5000),

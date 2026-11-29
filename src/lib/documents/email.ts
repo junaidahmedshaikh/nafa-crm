@@ -1,3 +1,5 @@
+import { explainProviderError, serverSenderProblem } from "@/lib/email/sender";
+
 /**
  * Email delivery is optional and off until configured. Phase 2 uses the Resend HTTP API (no SDK needed).
  *   RESEND_API_KEY  – API key from resend.com (server-side secret, never NEXT_PUBLIC_)
@@ -23,6 +25,8 @@ export async function sendEmailWithPdf(opts: {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!key || !from) return { ok: false, error: "Email is not configured (set RESEND_API_KEY and EMAIL_FROM)." };
+  const senderProblem = serverSenderProblem();
+  if (senderProblem) return { ok: false, error: senderProblem };
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -40,7 +44,7 @@ export async function sendEmailWithPdf(opts: {
       signal: AbortSignal.timeout(30_000),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
-    if (!res.ok || !body.id) return { ok: false, error: body.message ?? `Email provider returned ${res.status}`, ...(res.status === 429 || res.status >= 500 ? { temporary: true } : {}) };
+    if (!res.ok || !body.id) return { ok: false, error: explainProviderError(body.message, from) || `Email provider returned ${res.status}`, ...(res.status === 429 || res.status >= 500 ? { temporary: true } : {}) };
     return { ok: true, providerId: body.id };
   } catch (e) {
     return { ok: false, temporary: true, error: `Could not reach the email provider: ${(e as Error).message}` };
