@@ -7,8 +7,8 @@ import { fail, friendlyDbError, isUuid, refresh } from "@/lib/actions/util";
 import { fieldErrorsFrom } from "@/lib/validation/common";
 import { todayIST } from "@/lib/documents/repo";
 import { timeLabel } from "@/lib/manpower/calc";
-import { checkPhotoUri, PHOTO_FULL, PHOTO_THUMB } from "@/lib/manpower/photo";
-import { findConflicts, listPeople, personCode, type ConflictRow, type PeopleFilters, type PersonRow } from "@/lib/manpower/repo";
+import { checkPhotoUri, GALLERY, PHOTO_FULL, PHOTO_THUMB } from "@/lib/manpower/photo";
+import { findConflicts, getGallery, listPeople, personCode, type ConflictRow, type PeopleFilters, type PersonRow } from "@/lib/manpower/repo";
 import {
   assignInputSchema, assignmentEditSchema, attendanceInputSchema, manpowerPaymentSchema, personSchema, shiftEditSchema,
   type AssignInput, type AssignmentEditInput, type AttendanceInput, type ManpowerPaymentInput, type PersonInput,
@@ -20,6 +20,7 @@ const DB_MESSAGES: Record<string, string> = {
   PAYMENT_EXCEEDS_ASSIGNMENT: "That would pay more than this assignment can possibly be worth (daily rate × every day of the assignment).",
   PAYMENT_IMMUTABLE: "Payments cannot be edited. Void the payment and record a new one.",
   NOT_AUTHORISED: "You do not have permission to do that.",
+  TOO_MANY_PHOTOS: "A profile can have at most 8 extra photos.",
 };
 function dbMessage(error: { code?: string; message: string }): string {
   const code = /^[A-Z_]+/.exec(error.message)?.[0];
@@ -40,8 +41,9 @@ export async function savePerson(values: PersonInput, id?: string): Promise<Acti
     const parsed = personSchema.safeParse(values);
     if (!parsed.success) return fail("Please fix the highlighted fields.", fieldErrorsFrom(parsed.error));
     if (id && !isUuid(id)) return fail("Person not found.");
-    const { photo_action, photo_data_uri, photo_thumb_uri, ...fields } = parsed.data;
+    const { photo_action, photo_data_uri, photo_thumb_uri, gallery_add, gallery_remove, ...fields } = parsed.data;
     const row: Record<string, unknown> = { ...fields, languages: fields.languages.map(titleCase), city: fields.city ? titleCase(fields.city) : "" };
+    for (const g of gallery_add ?? []) { const bad = checkPhotoUri(g, GALLERY.maxBytes); if (bad) return fail(bad, { gallery: bad }); }
     if (photo_action === "set") {
       const bad = checkPhotoUri(photo_data_uri, PHOTO_FULL.maxBytes) ?? checkPhotoUri(photo_thumb_uri, PHOTO_THUMB.maxBytes);
       if (bad) return fail(bad, { photo: bad });
@@ -51,14 +53,40 @@ export async function savePerson(values: PersonInput, id?: string): Promise<Acti
       const { data, error } = await supabase.from("manpower_people").update(row).eq("id", id).select("id, code, full_name").maybeSingle();
       if (error) return fail(dbMessage(error), error.code === "23505" ? { mobile: "Already in the database" } : undefined);
       if (!data) return fail("Person not found.");
+      const g = await applyGallery(supabase, id, gallery_add ?? [], gallery_remove ?? []);
+      if (g) return fail(`Saved, but the extra photos were not updated: ${g}`, { gallery: g });
       refresh(paths(undefined, id));
       return { ok: true, data: { id, label: `${data.full_name} (${personCode(data.code)})` } };
     }
     const { data, error } = await supabase.from("manpower_people").insert(row).select("id, code, full_name").single();
     if (error) return fail(dbMessage(error), error.code === "23505" ? { mobile: "Already in the database" } : undefined);
+    const g = await applyGallery(supabase, data.id as string, gallery_add ?? [], []);
+    if (g) return fail(`The person was added, but the extra photos were not saved: ${g}. Open their profile to add them again.`, { gallery: g });
     refresh(paths());
     return { ok: true, data: { id: data.id as string, label: `${data.full_name} (${personCode(data.code)})` } };
   });
+}
+
+/** Adds and removes extra photos, never leaving a person with more than the allowed number. Returns an error message or null. */
+async function applyGallery(supabase: SupabaseClient, personId: string, add: string[], remove: string[]): Promise<string | null> {
+  if (!add.length && !remove.length) return null;
+  const current = await getGallery(supabase, personId);
+  const keep = current.filter((p) => !remove.includes(p.id));
+  if (keep.length + add.length > GALLERY.max) return `A profile can have at most ${GALLERY.max} extra photos.`;
+  if (remove.length) {
+    const { error } = await supabase.from("manpower_photos").delete().eq("person_id", personId).in("id", remove);
+    if (error) return dbMessage(error);
+  }
+  if (add.length) {
+    const { error } = await supabase.from("manpower_photos").insert(add.map((data_uri, i) => ({ person_id: personId, data_uri, position: keep.length + i })));
+    if (error) return dbMessage(error);
+  }
+  return null;
+}
+
+/** The extra photos of one person (loaded when the edit form opens, so list pages never carry them). */
+export async function getPersonGallery(personId: string): Promise<ActionResult<{ photos: { id: string; data_uri: string }[] }>> {
+  return authorized<{ photos: { id: string; data_uri: string }[] }>(async ({ supabase }) => ({ ok: true, data: { photos: await getGallery(supabase, personId) } }));
 }
 
 export async function deletePerson(id: string): Promise<ActionResult> {
@@ -81,7 +109,7 @@ export async function searchManpower(
   filters: PeopleFilters, window?: { start: string; end: string; shift_start: string; shift_end: string; project_id?: string },
 ): Promise<ActionResult<{ rows: PersonSearchResult[]; total: number }>> {
   return authorized<{ rows: PersonSearchResult[]; total: number }>(async ({ supabase }) => {
-    const { rows, total } = await listPeople(supabase, { ...filters, pageSize: 60, light: true });
+    const { rows, total } = await listPeople(supabase, { ...filters, pageSize: 60, light: true, assignable: true });
     let busy: ConflictRow[] = [];
     if (window && /^\d{4}-\d{2}-\d{2}$/.test(window.start) && /^\d{4}-\d{2}-\d{2}$/.test(window.end) && window.end >= window.start) {
       busy = await findConflicts(supabase, rows.map((r) => r.id), window.start, window.end, window.shift_start || null, window.shift_end || null).catch(() => []);
@@ -98,8 +126,8 @@ function conflictText(c: ConflictRow[], names: Map<string, string>): string {
 }
 
 async function nameMap(supabase: SupabaseClient, ids: string[]) {
-  const { data } = await supabase.from("manpower_people").select("id, full_name, availability").in("id", ids);
-  return new Map((data ?? []).map((p) => [p.id as string, p as { id: string; full_name: string; availability: string }]));
+  const { data } = await supabase.from("manpower_people").select("id, full_name, availability, verification_status, is_active").in("id", ids);
+  return new Map((data ?? []).map((p) => [p.id as string, p as { id: string; full_name: string; availability: string; verification_status: string; is_active: boolean }]));
 }
 
 export async function assignManpower(values: AssignInput): Promise<ActionResult<{ count: number }>> {
@@ -113,6 +141,8 @@ export async function assignManpower(values: AssignInput): Promise<ActionResult<
     const ids = [...new Set(person_ids)];
     const people = await nameMap(supabase, ids);
     if (people.size !== ids.length) return fail("One of the selected people no longer exists. Refresh and try again.");
+    const notReady = [...people.values()].filter((p) => p.verification_status !== "approved" || !p.is_active);
+    if (notReady.length) return fail(`${notReady.map((p) => p.full_name).join(", ")} ${notReady.length > 1 ? "are" : "is"} not approved and active yet, so cannot be assigned. Approve the profile first.`);
     if (!allow_double_booking) {
       const unavailable = ids.filter((i) => people.get(i)?.availability === "unavailable");
       const conflicts = await findConflicts(supabase, ids, a.start_date, a.end_date, a.shift_start, a.shift_end);
@@ -205,6 +235,7 @@ export async function replaceAssignment(id: string, v: { new_person_id: string; 
     const people = await nameMap(supabase, [v.new_person_id]);
     const np = people.get(v.new_person_id);
     if (!np) return fail("That person no longer exists.");
+    if (np.verification_status !== "approved" || !np.is_active) return fail(`${np.full_name} is not approved and active, so cannot be assigned.`, { new_person_id: "Not approved / inactive" });
     if (!v.allow_double_booking) {
       const c = await findConflicts(supabase, [v.new_person_id], from, cur.end_date, cur.shift_start, cur.shift_end);
       const msgs = [...(np.availability === "unavailable" ? [`${np.full_name} is marked unavailable`] : []), ...(c.length ? [conflictText(c, new Map([[np.id, np.full_name]]))] : [])];
@@ -314,5 +345,46 @@ export async function listManpowerIds(filters: PeopleFilters): Promise<ActionRes
   return authorized<{ ids: string[]; total: number }>(async ({ supabase }) => {
     const { rows, total } = await listPeople(supabase, { ...filters, page: 1, pageSize: 100, light: true });
     return { ok: true, data: { ids: rows.map((r) => r.id), total } };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Verification, active status, admin notes (managers only: the database refuses anyone else)
+// ---------------------------------------------------------------------------
+export async function setVerification(id: string, status: "pending" | "approved" | "rejected"): Promise<ActionResult> {
+  return authorized(async ({ supabase }) => {
+    if (!isUuid(id) || !["pending", "approved", "rejected"].includes(status)) return fail("Invalid request.");
+    const { data, error } = await supabase.from("manpower_people").update({ verification_status: status }).eq("id", id).select("id").maybeSingle();
+    if (error) return fail(dbMessage(error));
+    if (!data) return fail("Person not found, or you do not have permission to change their status.");
+    refresh(paths(undefined, id));
+    return { ok: true };
+  });
+}
+
+export async function setPersonActive(id: string, active: boolean): Promise<ActionResult> {
+  return authorized(async ({ supabase }) => {
+    if (!isUuid(id)) return fail("Invalid request.");
+    if (!active) {
+      const { count } = await supabase.from("manpower_assignments").select("id", { count: "exact", head: true }).eq("person_id", id).in("status", ["pending", "confirmed"]);
+      if (count) return fail("This person is still on active project assignments. Remove or replace them first.");
+    }
+    const { data, error } = await supabase.from("manpower_people").update({ is_active: !!active }).eq("id", id).select("id").maybeSingle();
+    if (error) return fail(dbMessage(error));
+    if (!data) return fail("Person not found, or you do not have permission to change their status.");
+    refresh(paths(undefined, id));
+    return { ok: true };
+  });
+}
+
+export async function saveAdminNotes(id: string, notes: string): Promise<ActionResult> {
+  return authorized(async ({ supabase }) => {
+    if (!isUuid(id)) return fail("Invalid request.");
+    if (notes.length > 3000) return fail("Admin notes are limited to 3000 characters.", { notes: "Too long" });
+    const { data, error } = await supabase.from("manpower_people").update({ notes: notes.trim() }).eq("id", id).select("id").maybeSingle();
+    if (error) return fail(dbMessage(error));
+    if (!data) return fail("Person not found, or you do not have permission to edit admin notes.");
+    refresh(paths(undefined, id));
+    return { ok: true };
   });
 }

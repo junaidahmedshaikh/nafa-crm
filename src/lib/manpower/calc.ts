@@ -1,8 +1,17 @@
 /** Pure manpower rules: what a day of attendance is worth, what is payable, and how payment status reads. No I/O. */
 
-export const CATEGORIES = ["hostess", "promoter", "freelancer", "supervisor", "other"] as const;
+export const CATEGORIES = ["hostess", "volunteer", "promoter", "brand_ambassador", "event_coordinator", "supervisor", "registration_staff", "event_crew", "production_crew", "backstage_crew", "hospitality_staff", "usher", "model", "freelancer", "other"] as const;
 export type ManpowerCategory = (typeof CATEGORIES)[number];
-export const CATEGORY_LABELS: Record<ManpowerCategory, string> = { hostess: "Hostess", promoter: "Promoter", freelancer: "Freelancer", supervisor: "Supervisor", other: "Other" };
+export const CATEGORY_LABELS: Record<ManpowerCategory, string> = {
+  hostess: "Hostess", volunteer: "Volunteer", promoter: "Brand Promoter", brand_ambassador: "Brand Ambassador", event_coordinator: "Event Coordinator", supervisor: "Event Supervisor",
+  registration_staff: "Registration Staff", event_crew: "Event Crew", production_crew: "Production Crew", backstage_crew: "Backstage Crew", hospitality_staff: "Hospitality Staff",
+  usher: "Usher", model: "Model", freelancer: "Freelancer", other: "Other",
+};
+
+/** Everything a person works as. `categories` is the full list; `category` is its first entry (kept for older code). */
+export const categoryList = (p: { category: ManpowerCategory; categories?: string[] | null }): ManpowerCategory[] =>
+  (p.categories?.length ? p.categories : [p.category]) as ManpowerCategory[];
+export const categoryNames = (p: { category: ManpowerCategory; categories?: string[] | null }) => categoryList(p).map((c) => CATEGORY_LABELS[c] ?? c).join(", ");
 
 export const AVAILABILITY = ["available", "limited", "unavailable"] as const;
 export type Availability = (typeof AVAILABILITY)[number];
@@ -122,3 +131,28 @@ export function ageFrom(dob: string | null | undefined, today: string): number |
   if (Number(t[2]) < Number(m[2]) || (Number(t[2]) === Number(m[2]) && Number(t[3]) < Number(m[3]))) age -= 1;
   return age >= 14 && age <= 90 ? age : null;
 }
+
+/** Height is stored in centimetres but entered and shown in feet and inches. */
+export const CM_PER_INCH = 2.54;
+export const heightToCm = (feet: number, inches: number) => Math.round((feet * 12 + inches) * CM_PER_INCH);
+export function heightParts(cm: number | null | undefined): { feet: number; inches: number } | null {
+  if (!cm || cm <= 0) return null;
+  const total = Math.round(cm / CM_PER_INCH);
+  return { feet: Math.floor(total / 12), inches: total % 12 };
+}
+/** 168 cm -> 5'6" (empty string when unknown). */
+export function formatHeight(cm: number | null | undefined): string {
+  const h = heightParts(cm);
+  return h ? `${h.feet}'${h.inches}"` : "";
+}
+
+
+export const VERIFICATION = ["pending", "approved", "rejected"] as const;
+export type Verification = (typeof VERIFICATION)[number];
+export const VERIFICATION_LABELS: Record<Verification, string> = { pending: "Pending verification", approved: "Approved", rejected: "Rejected" };
+
+export const WORK_MODES = ["full_time", "part_time", "freelance", "weekends"] as const;
+export type WorkMode = (typeof WORK_MODES)[number];
+export const WORK_MODE_LABELS: Record<WorkMode, string> = { full_time: "Full-time", part_time: "Part-time", freelance: "Freelance", weekends: "Weekends only" };
+
+export const yesNo = (v: boolean | null | undefined) => (v === true ? "Yes" : v === false ? "No" : "");

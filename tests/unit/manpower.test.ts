@@ -118,7 +118,7 @@ describe("deployment sheet", () => {
 
 import { renderProfileCatalogueHtml } from "@/lib/manpower/profile-catalogue";
 import { checkPhotoUri } from "@/lib/manpower/photo";
-import { ageFrom } from "@/lib/manpower/calc";
+import { ageFrom, CATEGORIES, CATEGORY_LABELS, formatHeight, heightParts, heightToCm } from "@/lib/manpower/calc";
 import type { CatalogueProfile } from "@/lib/manpower/repo";
 
 describe("profile catalogue (client-facing)", () => {
@@ -139,7 +139,7 @@ describe("profile catalogue (client-facing)", () => {
   });
   it("shows what is known and leaves out empty fields instead of blank labels", () => {
     const out = html([base]);
-    for (const t of ["Asha Verma", "26 years", "Mumbai", "168 cm", "3 years", "Hindi, English", "B.Com", "Emceeing", "Brand promotion", "Sampling", "Professional description", "Work experience", "TALENT PROFILE"]) expect(out).toContain(t);
+    for (const t of ["Asha Verma", "26 years", "Mumbai", "5&#39;6&quot;", "3 years", "Hindi, English", "B.Com", "Emceeing", "Brand promotion", "Sampling", "Professional description", "Work experience", "TALENT PROFILE"]) expect(out).toContain(t);
     expect(out).not.toContain("Additional information"); // empty
     const sparse = html([{ ...base, city: "", height_cm: null, date_of_birth: null, education: "", skills: "", languages: [], experience_years: 0, description: "", work_experience: "" }]);
     const text = sparse.replace(/data:[^"]+/g, ""); // ignore embedded image/font data
@@ -174,9 +174,72 @@ describe("photos and age", () => {
     expect(ageFrom(null, "2026-06-15")).toBeNull();
   });
   it("the person form no longer has a notes field and takes the new profile fields", () => {
-    const r = personSchema.safeParse({ full_name: "Asha", mobile: "9876543210", category: "hostess", experience_years: "1", default_daily_rate: "0", height_cm: "170", date_of_birth: "2000-01-01", description: "Hi", work_experience: "Events", additional_info: "Extra", education: "BA", skills: "MC", notes: "old" });
+    const r = personSchema.safeParse({ full_name: "Asha", mobile: "9876543210", category: "hostess", experience_years: "1", default_daily_rate: "0", height_ft: "5", height_in: "7", date_of_birth: "2000-01-01", description: "Hi", work_experience: "Events", additional_info: "Extra", education: "BA", skills: "MC", notes: "old" });
     expect(r.success).toBe(true);
     if (r.success) { expect(r.data).not.toHaveProperty("notes"); expect(r.data).toMatchObject({ height_cm: 170, date_of_birth: "2000-01-01", description: "Hi", work_experience: "Events", additional_info: "Extra" }); }
-    expect(personSchema.safeParse({ full_name: "A", mobile: "9876543210", category: "hostess", experience_years: "1", default_daily_rate: "0", height_cm: "30" }).success).toBe(false);
+    expect(personSchema.safeParse({ full_name: "A", mobile: "9876543210", category: "hostess", experience_years: "1", default_daily_rate: "0", height_ft: "2", height_in: "0" }).success).toBe(false);
+  });
+});
+
+describe("extra photos", () => {
+  const jpg = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+  const base: CatalogueProfile = {
+    id: A, code: 1, full_name: "Asha Verma", category: "hostess", city: "Mumbai", languages: [], experience_years: 0, date_of_birth: null, height_cm: null, education: "", skills: "",
+    description: "", work_experience: "", additional_info: "", photo_data_uri: null,
+  };
+  const html = (g: string[]) => renderProfileCatalogueHtml([{ ...base, gallery: g }], { name: "NAFA", website: "" }, "2026-12-01");
+  it("shows the gallery row on the PDF only when there are photos, at most three, and skips unsafe ones", () => {
+    expect(html([])).not.toContain('class="gal"');
+    expect((html([jpg, jpg, jpg, jpg, jpg]).match(/<div class="gal">/g) ?? []).length).toBe(1);
+    expect(html([jpg, jpg, jpg, jpg, jpg]).split('<div class="gal">')[1].split("</div></div>")[0].match(/<img /g)).toHaveLength(3);
+    expect(html(['data:image/jpeg;base64,/9j/"><script>x</script>'])).not.toContain("<script>x");
+  });
+  it("the person form accepts photos to add and ids to remove, but not too many", () => {
+    const person = { full_name: "Asha", mobile: "9876543210", category: "hostess", experience_years: "1", default_daily_rate: "0" };
+    expect(personSchema.safeParse({ ...person, gallery_add: [jpg, jpg], gallery_remove: [A] }).success).toBe(true);
+    expect(personSchema.safeParse({ ...person, gallery_add: Array(9).fill(jpg) }).success).toBe(false);
+    expect(personSchema.safeParse({ ...person, gallery_remove: ["not-an-id"] }).success).toBe(false);
+  });
+});
+
+
+describe("height in feet", () => {
+  it("converts between feet/inches and the stored centimetres", () => {
+    expect(heightToCm(5, 6)).toBe(168);
+    expect(heightToCm(5, 0)).toBe(152);
+    expect(heightParts(168)).toEqual({ feet: 5, inches: 6 });
+    expect(heightParts(null)).toBeNull();
+    expect(formatHeight(168)).toBe("5'6\"");
+    expect(formatHeight(183)).toBe("6'0\"");
+    expect(formatHeight(undefined)).toBe("");
+    for (const cm of [150, 157, 163, 168, 175, 180, 188]) expect(Math.abs(heightToCm(heightParts(cm)!.feet, heightParts(cm)!.inches) - cm)).toBeLessThanOrEqual(1);
+  });
+  const person = { full_name: "Asha", mobile: "9876543210", category: "hostess", experience_years: "1", default_daily_rate: "0" };
+  it("accepts feet and inches, treats blank as unknown, and rejects impossible heights", () => {
+    const ok = personSchema.safeParse({ ...person, height_ft: "5", height_in: "6" });
+    expect(ok.success && ok.data.height_cm).toBe(168);
+    const blank = personSchema.safeParse({ ...person, height_ft: "", height_in: "" });
+    expect(blank.success && blank.data.height_cm).toBeNull();
+    const feetOnly = personSchema.safeParse({ ...person, height_ft: "6" });
+    expect(feetOnly.success && feetOnly.data.height_cm).toBe(183);
+    for (const [ft, inch] of [["2", "0"], ["9", "0"], ["5", "12"], ["5", "-1"], ["five", "6"], ["5.5", "0"]]) expect(personSchema.safeParse({ ...person, height_ft: ft, height_in: inch }).success).toBe(false);
+  });
+});
+
+describe("volunteer category", () => {
+  it("is a valid, labelled category in the person form", () => {
+    expect(CATEGORIES).toContain("volunteer");
+    expect(CATEGORY_LABELS.volunteer).toBe("Volunteer");
+    const r = personSchema.safeParse({ full_name: "Vera", mobile: "9876543210", category: "volunteer", experience_years: "0", default_daily_rate: "0" });
+    expect(r.success).toBe(true);
+  });
+});
+
+describe("daily rate on the person form", () => {
+  const base = { full_name: "Asha", mobile: "9876543210", category: "hostess", experience_years: "1" };
+  it("is no longer required, and when absent is left out so a stored value is never overwritten", () => {
+    const r = personSchema.safeParse(base);
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.default_daily_rate).toBeUndefined();
   });
 });

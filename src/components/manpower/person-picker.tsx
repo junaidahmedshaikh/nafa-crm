@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { PersonAvatar } from "@/components/manpower/person-avatar";
 import { Input, Select } from "@/components/ui/form";
 import { searchManpower, type PersonSearchResult } from "@/lib/actions/manpower";
-import { AVAILABILITY, AVAILABILITY_LABELS, CATEGORIES, CATEGORY_LABELS } from "@/lib/manpower/calc";
+import { AVAILABILITY, AVAILABILITY_LABELS, CATEGORIES, CATEGORY_LABELS, categoryNames } from "@/lib/manpower/calc";
 import { personCode } from "@/lib/manpower/repo";
 import { cn } from "@/lib/utils";
 
@@ -74,9 +74,9 @@ export function PersonPicker({
                     <input type={multi ? "checkbox" : "radio"} name="picker" className="mt-3 h-4 w-4" checked={on} onChange={() => toggle(p.id)} />
                     <PersonAvatar src={p.photo_thumb_uri} name={p.full_name} size={40} />
                     <span className="min-w-0 flex-1">
-                      <span className="font-medium">{p.full_name}</span> <span className="text-xs text-muted">{personCode(p.code)} · {CATEGORY_LABELS[p.category]}</span>
+                      <span className="font-medium">{p.full_name}</span> <span className="text-xs text-muted">{personCode(p.code)} · {categoryNames(p)}</span>
                       <span className="block truncate text-xs text-muted">
-                        {[p.mobile, p.city, p.languages.join("/"), Number(p.experience_years) ? `${Number(p.experience_years)} yrs` : "", Number(p.default_daily_rate) ? `₹${Number(p.default_daily_rate)}/day` : ""].filter(Boolean).join(" · ")}
+                        {[p.mobile, p.city, p.languages.join("/"), Number(p.experience_years) ? `${Number(p.experience_years)} yrs` : ""].filter(Boolean).join(" · ")}
                       </span>
                       {p.availability !== "available" && <span className="mr-2 text-xs text-warning">{AVAILABILITY_LABELS[p.availability]}</span>}
                       {p.busy.length > 0 && <span className="text-xs text-danger">Booked: {p.busy.map((b) => b.project_name).join(", ")}</span>}

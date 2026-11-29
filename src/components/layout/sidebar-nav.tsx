@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 
 type Icon = React.ComponentType<{ className?: string }>;
 type Item = { href: string; label: string; icon: Icon; adminOnly?: boolean };
-type Group = { id: string; label: string; icon: Icon; items: Item[] };
+/** direct: a single-page module shown as one link instead of an expandable section. */
+type Group = { id: string; label: string; icon: Icon; items: Item[]; direct?: boolean };
 
 /** Every route is an existing page; nothing here duplicates a module. */
 export const NAV_GROUPS: Group[] = [
@@ -38,8 +39,10 @@ export const NAV_GROUPS: Group[] = [
   ] },
   { id: "operations", label: "Projects & Operations", icon: FolderKanban, items: [
     { href: "/projects", label: "Projects", icon: FolderKanban },
-    { href: "/manpower", label: "Manpower", icon: Users },
     { href: "/products-services", label: "Vendor Rates & Services", icon: Package },
+  ] },
+  { id: "manpower", label: "Manpower Management", icon: Users, direct: true, items: [
+    { href: "/manpower", label: "Manpower Management", icon: Users },
   ] },
   { id: "finance", label: "Project Finance", icon: TrendingUp, items: [
     { href: "/finance", label: "Financial Overview", icon: TrendingUp },
@@ -146,6 +149,15 @@ export function SidebarNav({ collapsed, isAdmin, onNavigate }: { collapsed?: boo
       <nav aria-label="Main" className="flex flex-col gap-1 px-2.5" onMouseLeave={hideFlySoon}>
         {groups.map((g) => {
           const on = g.id === activeGroup;
+          if (g.direct) {
+            return (
+              <Link key={g.id} href={g.items[0].href} aria-label={g.label} aria-current={on ? "page" : undefined} onClick={() => { setFly(null); onNavigate?.(); }}
+                className={cn("relative flex h-9 w-full items-center justify-center rounded-md text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-foreground", on && "bg-nav-active text-nav-foreground")}>
+                <g.icon className={cn("h-4 w-4", on && "text-accent")} aria-hidden />
+                {on && <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-accent" aria-hidden />}
+              </Link>
+            );
+          }
           return (
             <button
               key={g.id} type="button" aria-label={g.label} aria-haspopup="menu" aria-expanded={fly?.id === g.id}
@@ -177,6 +189,15 @@ export function SidebarNav({ collapsed, isAdmin, onNavigate }: { collapsed?: boo
       {groups.map((g) => {
         const expanded = isOpen(g.id);
         const on = g.id === activeGroup;
+        if (g.direct) {
+          return (
+            <Link key={g.id} href={g.items[0].href} aria-current={on ? "page" : undefined} onClick={() => onNavigate?.()}
+              className={cn("flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-foreground", on && "bg-nav-active text-nav-foreground")}>
+              <g.icon className={cn("h-4 w-4 shrink-0", on ? "text-accent" : "text-nav-muted")} aria-hidden />
+              <span className="flex-1 truncate text-left">{g.label}</span>
+            </Link>
+          );
+        }
         return (
           <div key={g.id}>
             <button

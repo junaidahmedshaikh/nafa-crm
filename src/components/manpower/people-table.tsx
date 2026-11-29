@@ -10,15 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, DataTable, EmptyState, Td, Th } from "@/components/ui/layout";
 import { listManpowerIds } from "@/lib/actions/manpower";
-import { AVAILABILITY_LABELS, CATEGORY_LABELS } from "@/lib/manpower/calc";
+import { QuickVerify } from "@/components/manpower/profile-admin";
+import { AVAILABILITY_LABELS, CATEGORY_LABELS, VERIFICATION_LABELS, categoryList } from "@/lib/manpower/calc";
 import { PDF_MAX_PROFILES } from "@/lib/manpower/limits";
 import { personCode, type PeopleFilters, type PersonRow } from "@/lib/manpower/repo";
-import { formatINR } from "@/lib/format";
 
 const AV_TONE = { available: "success", limited: "warning", unavailable: "danger" } as const;
+const VERIFY_TONE = { pending: "warning", approved: "success", rejected: "danger" } as const;
 
 /** The Manpower directory with checkboxes: pick profiles, then download them as one client-ready PDF (one profile per page). */
-export function PeopleTable({ rows, total, filters, canDelete, children }: { rows: PersonRow[]; total: number; filters: PeopleFilters; canDelete: boolean; children?: React.ReactNode }) {
+export function PeopleTable({ rows, total, filters, canDelete, canManage = false, children }: { rows: PersonRow[]; total: number; filters: PeopleFilters; canDelete: boolean; canManage?: boolean; children?: React.ReactNode }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [pending, start] = useTransition();
   const onPage = rows.map((r) => r.id);
@@ -57,7 +58,7 @@ export function PeopleTable({ rows, total, filters, canDelete, children }: { row
         <DataTable>
           <thead><tr>
             <Th className="w-10"><input type="checkbox" className="h-4 w-4" aria-label="Select everyone on this page" checked={allOnPage} onChange={() => setPicked((p) => (allOnPage ? p.filter((id) => !onPage.includes(id)) : [...new Set([...p, ...onPage])]))} /></Th>
-            <Th>Name</Th><Th>ID</Th><Th>Category</Th><Th>Mobile</Th><Th>Location</Th><Th>Languages</Th><Th className="text-right">Exp.</Th><Th className="text-right">Usual rate</Th><Th>Availability</Th><Th><span className="sr-only">Actions</span></Th>
+            <Th>Name</Th><Th>ID</Th><Th>Work categories</Th><Th>Mobile</Th><Th>Location</Th><Th>Languages</Th><Th className="text-right">Exp.</Th><Th>Availability</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th>
           </tr></thead>
           <tbody>
             {rows.map((p) => (
@@ -65,13 +66,14 @@ export function PeopleTable({ rows, total, filters, canDelete, children }: { row
                 <Td><input type="checkbox" className="h-4 w-4" aria-label={`Select ${p.full_name}`} checked={picked.includes(p.id)} onChange={() => toggle(p.id)} /></Td>
                 <Td><Link href={`/manpower/${p.id}`} className="flex items-center gap-3 font-medium hover:underline"><PersonAvatar src={p.photo_thumb_uri} name={p.full_name} size={36} />{p.full_name}</Link></Td>
                 <Td className="whitespace-nowrap text-muted">{personCode(p.code)}</Td>
-                <Td>{CATEGORY_LABELS[p.category]}</Td><Td className="whitespace-nowrap">{p.mobile}</Td><Td>{p.city || "—"}</Td><Td>{p.languages.join(", ") || "—"}</Td>
+                <Td><span className="flex max-w-[220px] flex-wrap gap-1">{categoryList(p).map((c) => <Badge key={c}>{CATEGORY_LABELS[c]}</Badge>)}</span></Td><Td className="whitespace-nowrap">{p.mobile}</Td><Td>{p.city || "—"}</Td><Td>{p.languages.join(", ") || "—"}</Td>
                 <Td className="text-right tabular-nums">{Number(p.experience_years)} yrs</Td>
-                <Td className="text-right tabular-nums">{Number(p.default_daily_rate) ? formatINR(p.default_daily_rate, { exact: true }) : "—"}</Td>
                 <Td><Badge tone={AV_TONE[p.availability]}>{AVAILABILITY_LABELS[p.availability]}</Badge></Td>
+                <Td><span className="flex flex-wrap gap-1"><Badge tone={VERIFY_TONE[p.verification_status ?? "approved"]}>{VERIFICATION_LABELS[p.verification_status ?? "approved"]}</Badge>{p.is_active === false && <Badge>Inactive</Badge>}</span></Td>
                 <Td>
                   <div className="flex items-center justify-end">
                     <a href={`/api/manpower/${p.id}/profile-pdf`} target="_blank" rel="noopener" aria-label={`Download ${p.full_name}'s profile as PDF`} title="Download profile PDF" className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-foreground/5"><FileDown className="h-4 w-4" aria-hidden /></a>
+                    {canManage && p.verification_status === "pending" && <QuickVerify id={p.id} name={p.full_name} />}
                     <PersonRowActions person={p} canDelete={canDelete} />
                   </div>
                 </Td>

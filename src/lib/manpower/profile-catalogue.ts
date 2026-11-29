@@ -1,6 +1,6 @@
 import { esc, escMultiline, htmlDocument, logoDataUri } from "@/lib/documents/templates/base";
-import { CATEGORY_LABELS, ageFrom } from "./calc";
-import { checkPhotoUri, PHOTO_FULL } from "./photo";
+import { ageFrom, categoryNames, formatHeight } from "./calc";
+import { GALLERY, checkPhotoUri, PHOTO_FULL } from "./photo";
 import type { CatalogueProfile } from "./repo";
 
 /**
@@ -30,6 +30,9 @@ const CSS = `
 .val{font-size:10pt;margin-top:1.5pt;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:4pt;margin-top:3pt}
 .chip{border:.75pt solid #111;border-radius:10pt;padding:1.5pt 7pt;font-size:8pt}
+.gal{display:flex;gap:10pt;margin-top:16pt;break-inside:avoid}
+.gal div{width:118pt;height:157pt;border:.75pt solid #d9d9d9;background:#f2f2f2;overflow:hidden}
+.gal img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
 .sec{margin-top:17pt}
 .sec h2{font-size:7.4pt;letter-spacing:1.8pt;text-transform:uppercase;font-weight:700;color:#111;padding-bottom:4pt;border-bottom:.75pt solid #d9d9d9;margin-bottom:6pt;break-after:avoid}
 .sec p{font-size:9.4pt;line-height:1.6;color:#222;overflow-wrap:anywhere}
@@ -47,21 +50,24 @@ function profileHtml(p: CatalogueProfile, today: string, company: CatalogueCompa
   const exp = Number(p.experience_years);
   const fact = (label: string, value: string, cls = "") => (value ? `<div class="${cls}"><div class="lbl">${label}</div><div class="val">${esc(value)}</div></div>` : "");
   const skills = split(p.skills ?? "");
+  const extra = (p.gallery ?? []).filter((u) => !checkPhotoUri(u, GALLERY.maxBytes * 2)).slice(0, GALLERY.inPdf);
+  const gallery = extra.length ? `<div class="gal">${extra.map((u) => `<div><img src="${u}" alt=""></div>`).join("")}</div>` : "";
   const section = (label: string, text: string | undefined) => (text && text.trim() ? `<section class="sec"><h2>${label}</h2><p>${escMultiline(text.trim())}</p></section>` : "");
   return `<article class="profile">
 <div class="hdr"><img src="${logoDataUri()}" alt="NAFA Events &amp; Activations"><div class="t">TALENT PROFILE</div></div>
 <div class="top">
   <div class="photo">${photo}</div>
   <div class="info">
-    <div class="cat">${esc(CATEGORY_LABELS[p.category])}</div>
+    <div class="cat">${esc(categoryNames(p))}</div>
     <div class="name">${esc(p.full_name)}</div>
     <div class="facts">
-      ${fact("Age", age ? `${age} years` : "")}${fact("Location", p.city)}${fact("Height", p.height_cm ? `${p.height_cm} cm` : "")}${fact("Experience", exp > 0 ? `${exp} ${exp === 1 ? "year" : "years"}` : "")}
+      ${fact("Age", age ? `${age} years` : "")}${fact("Location", p.city)}${fact("Height", formatHeight(p.height_cm))}${fact("Experience", exp > 0 ? `${exp} ${exp === 1 ? "year" : "years"}` : "")}
       ${fact("Languages known", p.languages.join(", "), "full")}${fact("Education", p.education ?? "", "full")}
       ${skills.length ? `<div class="full"><div class="lbl">Skills &amp; specializations</div><div class="chips">${skills.map((s) => `<span class="chip">${esc(s)}</span>`).join("")}</div></div>` : ""}
     </div>
   </div>
 </div>
+${gallery}
 ${section("Professional description", p.description)}${section("Work experience", p.work_experience)}${section("Additional information", p.additional_info)}
 <div class="foot"><div><span>${esc(company.name)}</span><span>${esc(site)}</span></div></div>
 </article>`;

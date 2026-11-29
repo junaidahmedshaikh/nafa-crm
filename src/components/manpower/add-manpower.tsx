@@ -37,8 +37,8 @@ export function AddManpowerButton({ projectId, defaults }: { projectId: string; 
   function choose(ids: string[]) {
     setConflict(null); setSelected(ids);
     const p = people[ids[0]];
-    // Pre-fill role and rate from the first person chosen, but never overwrite something already typed.
-    if (p) setV((s) => ({ ...s, role: s.role || CATEGORY_LABELS[p.category], daily_rate: s.daily_rate || (Number(p.default_daily_rate) ? String(Number(p.default_daily_rate)) : "") }));
+    // Pre-fill the role from the first person chosen, but never overwrite something already typed.
+    if (p) setV((s) => ({ ...s, role: s.role || CATEGORY_LABELS[p.category], daily_rate: s.daily_rate }));
   }
 
   function save(allow: boolean) {

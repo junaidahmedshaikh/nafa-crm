@@ -16,3 +16,6 @@ export function checkPhotoUri(uri: unknown, maxBytes: number): string | null {
   if (Math.floor((m[2].length * 3) / 4) > maxBytes) return "The photo is too large. Choose a smaller image.";
   return null;
 }
+
+/** Extra photos beside the main one: smaller, same 3:4 portrait crop. */
+export const GALLERY = { width: 360, height: 480, maxBytes: 200 * 1024, max: 8, inPdf: 3 } as const;

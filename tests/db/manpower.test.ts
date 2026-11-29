@@ -106,4 +106,86 @@ describe("manpower database rules", () => {
       await expect(q(`update manpower_people set height_cm = 40 where id = $1`, [person])).rejects.toThrow(/manpower_people_profile_chk/);
     });
   });
+
+  it("keeps up to 8 extra photos per person, only real images, deletes with the person, and hides them from outsiders", async () => {
+    const jpg = "data:image/jpeg;base64,/9j/4AAQ";
+    await asUser(db, ADMIN_ID, async () => {
+      for (let i = 0; i < 8; i++) await q(`insert into manpower_photos (person_id, position, data_uri) values ($1, $2, $3)`, [person2, i, jpg]);
+      await expect(q(`insert into manpower_photos (person_id, data_uri) values ($1, $2)`, [person2, jpg])).rejects.toThrow(/TOO_MANY_PHOTOS/);
+      await expect(q(`insert into manpower_photos (person_id, data_uri) values ($1, $2)`, [person, "data:text/html;base64,PGI+"])).rejects.toThrow(/manpower_photos_data_uri_check|violates check/i);
+      const [first] = await q<{ id: string }>(`select id from manpower_photos where person_id = $1 limit 1`, [person2]);
+      await q(`delete from manpower_photos where id = $1`, [first.id]);
+      expect(await q(`select id from manpower_photos where person_id = $1`, [person2])).toHaveLength(7);
+    });
+    await asUser(db, OUTSIDER_ID, async () => {
+      expect(await q(`select id from manpower_photos`)).toHaveLength(0);
+      await expect(q(`insert into manpower_photos (person_id, data_uri) values ($1, $2)`, [person, jpg])).rejects.toThrow(/row-level security/i);
+    });
+  });
+
+  it("accepts volunteers as a category and still rejects unknown ones", async () => {
+    await asUser(db, ADMIN_ID, async () => {
+      await q(`insert into manpower_people (full_name, mobile, category) values ('Vera Volunteer', '9000000001', 'volunteer')`);
+      await expect(q(`insert into manpower_people (full_name, mobile, category) values ('X', '9000000002', 'wizard')`)).rejects.toThrow(/manpower_people_categor/);
+    });
+  });
+
+  it("registration: new categories, approved by default for existing people, and only managers change verification / active / admin notes", async () => {
+    await asUser(db, ADMIN_ID, async () => {
+      await q(`insert into manpower_people (full_name, mobile, category) values ('Bea Brand', '9000000010', 'brand_ambassador')`);
+      await q(`insert into manpower_people (full_name, mobile, category) values ('Cy Crew', '9000000011', 'production_crew')`);
+      const [p] = await q<{ verification_status: string; is_active: boolean; source: string }>(`select verification_status, is_active, source from manpower_people where mobile = '9000000010'`);
+      expect(p).toEqual({ verification_status: "approved", is_active: true, source: "admin" });
+      await expect(q(`insert into manpower_people (full_name, mobile, verification_status) values ('Bad', '9000000012', 'maybe')`)).rejects.toThrow(/verification_status/);
+      await q(`update manpower_people set verification_status = 'rejected', is_active = false, notes = 'duplicate of MP-1' where mobile = '9000000010'`);
+    });
+    await asUser(db, PM_ID, async () => {
+      await expect(q(`update manpower_people set verification_status = 'rejected' where mobile = '9000000011'`)).rejects.toThrow(/NOT_AUTHORISED/);
+      await expect(q(`update manpower_people set is_active = false where mobile = '9000000011'`)).rejects.toThrow(/NOT_AUTHORISED/);
+      await expect(q(`update manpower_people set notes = 'x' where mobile = '9000000011'`)).rejects.toThrow(/NOT_AUTHORISED/);
+      await q(`update manpower_people set city = 'Pune' where mobile = '9000000011'`); // ordinary edits are still allowed
+    });
+  });
+
+  it("registration: documents are private (ID proofs managers only), experience is read-only outside managers", async () => {
+    // Written by the public form with the service role (modelled here as the database owner).
+    const [pid] = await q<{ id: string }>(`select id from manpower_people where mobile = '9000000011'`);
+    await q(`insert into manpower_documents (person_id, kind, storage_path, filename) values ($1::uuid, 'resume', $1::text || '/resume.pdf', 'cv.pdf'), ($1::uuid, 'id_proof', $1::text || '/id.jpg', 'id.jpg')`, [pid.id]);
+    await q(`insert into manpower_experience (person_id, event_name, role) values ($1, 'Auto Expo', 'Hostess')`, [pid.id]);
+    await asUser(db, ADMIN_ID, async () => {
+      expect((await q<{ kind: string }>(`select kind from manpower_documents order by kind`)).map((r) => r.kind)).toEqual(["id_proof", "resume"]);
+      await q(`insert into manpower_experience (person_id, event_name) values ($1, 'Another')`, [pid.id]);
+    });
+    await asUser(db, PM_ID, async () => {
+      expect((await q<{ kind: string }>(`select kind from manpower_documents`)).map((r) => r.kind)).toEqual(["resume"]); // no ID proof
+      expect(await q(`select id from manpower_experience`)).toHaveLength(2);
+      await expect(q(`insert into manpower_experience (person_id, event_name) values ($1, 'x')`, [pid.id])).rejects.toThrow(/row-level security/i);
+      await expect(q(`insert into manpower_documents (person_id, kind, storage_path) values ($1, 'resume', 'x')`, [pid.id])).rejects.toThrow(/permission denied|row-level security/i);
+      expect((await db.query(`delete from manpower_documents`)).affectedRows).toBe(0);
+    });
+    await asUser(db, OUTSIDER_ID, async () => {
+      expect(await q(`select id from manpower_documents`)).toHaveLength(0);
+      expect(await q(`select id from manpower_experience`)).toHaveLength(0);
+    });
+    await asUser(db, null, async () => {
+      await expect(q(`select id from manpower_documents`)).rejects.toThrow(/permission denied/i);
+    });
+  });
+
+  it("work categories: existing people get their category as a list, the list mirrors into the single category, and bad values are refused", async () => {
+    await asUser(db, ADMIN_ID, async () => {
+      const [old] = await q<{ categories: string[]; category: string }>(`select category, categories from manpower_people where id = $1`, [person]);
+      expect(old.categories).toEqual([old.category]); // backfilled
+      await q(`insert into manpower_people (full_name, mobile, category, categories) values ('Multi', '9000000020', 'other', array['usher','model','hostess'])`);
+      expect(await q(`select category, categories from manpower_people where mobile = '9000000020'`)).toEqual([{ category: "usher", categories: ["usher", "model", "hostess"] }]);
+      await q(`insert into manpower_people (full_name, mobile, category) values ('Solo', '9000000021', 'backstage_crew')`);
+      expect(await q(`select category, categories from manpower_people where mobile = '9000000021'`)).toEqual([{ category: "backstage_crew", categories: ["backstage_crew"] }]);
+      await q(`update manpower_people set category = 'event_coordinator' where mobile = '9000000021'`); // only the single column changed: it replaces the list
+      expect(await q(`select categories from manpower_people where mobile = '9000000021'`)).toEqual([{ categories: ["event_coordinator"] }]);
+      await q(`update manpower_people set categories = array['hospitality_staff','usher'] where mobile = '9000000021'`);
+      expect(await q(`select category from manpower_people where mobile = '9000000021'`)).toEqual([{ category: "hospitality_staff" }]);
+      expect(await q(`select full_name from manpower_people where categories @> array['model']::text[]`)).toEqual([{ full_name: "Multi" }]); // filter by one category
+      await expect(q(`insert into manpower_people (full_name, mobile, category, categories) values ('Bad', '9000000022', 'usher', array['usher','wizard'])`)).rejects.toThrow(/manpower_people_categories_chk/);
+    });
+  });
 });
