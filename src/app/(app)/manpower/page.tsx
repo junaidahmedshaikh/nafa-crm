@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { FileSpreadsheet, SlidersHorizontal, X } from "lucide-react";
+import { FileSpreadsheet, X } from "lucide-react";
 import { NoFinanceAccess } from "@/components/finance/bits";
 import { AddPersonButton } from "@/components/manpower/people-ui";
 import { ShareRegistrationButton } from "@/components/manpower/share-registration";
+import { FilterModal } from "@/components/manpower/filter-modal";
 import { PeopleTable } from "@/components/manpower/people-table";
 import { FilterForm } from "@/components/shared/filter-form";
 import { Button, LinkButton } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/form";
+import { Input } from "@/components/ui/form";
 import { Card, PageHeader, Pagination } from "@/components/ui/layout";
 import { requireMember } from "@/lib/auth";
 import { getFinanceAccess } from "@/lib/finance/repo";
-import { AVAILABILITY, AVAILABILITY_LABELS, CATEGORIES, CATEGORY_LABELS, VERIFICATION_LABELS, WORK_MODES, WORK_MODE_LABELS } from "@/lib/manpower/calc";
+import { VERIFICATION_LABELS } from "@/lib/manpower/calc";
 import { listPeople } from "@/lib/manpower/repo";
 import { cn } from "@/lib/utils";
 
@@ -39,8 +40,8 @@ export default async function ManpowerPage({ searchParams }: PageProps<"/manpowe
   ]);
   const counts = { pending: pending.count ?? 0, approved: approved.count ?? 0, rejected: rejected.count ?? 0, all: everyone.count ?? 0 };
   // Filters beyond the everyday three live in a collapsible panel; show how many are on so nothing is hidden by surprise.
-  const advancedOn = [f.area, f.language, f.minExperience, f.workMode, f.minSalary, f.maxSalary, f.availability, f.active].filter(Boolean).length;
-  const filtersOn = advancedOn + [f.q, f.category, f.city].filter(Boolean).length;
+  const modalOn = [f.category, f.city, f.area, f.language, f.minExperience, f.workMode, f.minSalary, f.maxSalary, f.availability, f.active].filter(Boolean).length;
+  const filtersOn = modalOn + (f.q ? 1 : 0);
 
   /** The current filters as a query string (optionally overriding some), so pagination, export and the status tabs all keep them. */
   const qs = (over: Record<string, string | undefined> = {}) => {
@@ -83,31 +84,15 @@ export default async function ManpowerPage({ searchParams }: PageProps<"/manpowe
         {tab("", "All", counts.all)}{tab("pending", VERIFICATION_LABELS.pending, counts.pending, true)}{tab("approved", VERIFICATION_LABELS.approved, counts.approved)}{tab("rejected", VERIFICATION_LABELS.rejected, counts.rejected)}
       </nav>
       <PeopleTable rows={rows} total={total} filters={f} canDelete={access.manage} canManage={access.manage} clearHref={f.verification ? `/manpower?verification=${f.verification}` : "/manpower"} filtersOn={filtersOn > 0}>
-        <FilterForm basePath="/manpower" className="border-b border-border px-4 py-3">
-          {f.verification && <input type="hidden" name="verification" value={f.verification} />}
-          <div className="flex flex-wrap items-end gap-2">
-            <Input aria-label="Search name, mobile number, location or Manpower ID" name="q" placeholder="Search name, phone, location or MP-0001" defaultValue={f.q} className="w-full sm:w-72" />
-            <Select aria-label="Work category" name="category" defaultValue={f.category} className="w-full sm:w-48"><option value="">All work categories</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select>
-            <Input aria-label="City" name="city" placeholder="City" defaultValue={f.city} className="w-full sm:w-36" />
-            <Button type="submit" variant="primary">Search</Button>
-            {filtersOn > 0 && <LinkButton href={f.verification ? `/manpower?verification=${f.verification}` : "/manpower"} variant="ghost"><X className="h-4 w-4" aria-hidden />Clear filters</LinkButton>}
-          </div>
-          <details className="group mt-3" open={advancedOn > 0}>
-            <summary className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md py-1 text-sm font-medium text-muted hover:text-foreground">
-              <SlidersHorizontal className="h-4 w-4" aria-hidden />More filters
-              {advancedOn > 0 && <span className="rounded-full bg-foreground/10 px-1.5 text-[11px] font-semibold tabular-nums text-foreground">{advancedOn}</span>}
-            </summary>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              <Input aria-label="Area" name="area" placeholder="Area" defaultValue={f.area} />
-              <Input aria-label="Language" name="language" placeholder="Language" defaultValue={f.language} />
-              <Input aria-label="Minimum years of experience" name="exp" placeholder="Min. experience (yrs)" inputMode="decimal" defaultValue={f.minExperience || ""} />
-              <Select aria-label="Active status" name="active" defaultValue={f.active}><option value="">Active &amp; inactive</option><option value="yes">Active</option><option value="no">Inactive</option></Select>
-              <Input aria-label="Minimum expected daily salary" name="minSalary" placeholder="Min ₹/day" inputMode="decimal" defaultValue={f.minSalary || ""} />
-              <Input aria-label="Maximum expected daily salary" name="maxSalary" placeholder="Max ₹/day" inputMode="decimal" defaultValue={f.maxSalary || ""} />
-              <Select aria-label="Availability" name="workMode" defaultValue={f.workMode}><option value="">Any availability</option>{WORK_MODES.map((m) => <option key={m} value={m}>{WORK_MODE_LABELS[m]}</option>)}</Select>
-              <Select aria-label="Currently" name="availability" defaultValue={f.availability}><option value="">Any current status</option>{AVAILABILITY.map((a) => <option key={a} value={a}>{AVAILABILITY_LABELS[a]}</option>)}</Select>
-            </div>
-          </details>
+        <FilterForm basePath="/manpower" className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+          {(["verification", "category", "city", "area", "language", "availability", "workMode", "active"] as const).map((k) => f[k] ? <input key={k} type="hidden" name={k} value={f[k]} /> : null)}
+          {f.minExperience > 0 && <input type="hidden" name="exp" value={f.minExperience} />}
+          {f.minSalary > 0 && <input type="hidden" name="minSalary" value={f.minSalary} />}
+          {f.maxSalary > 0 && <input type="hidden" name="maxSalary" value={f.maxSalary} />}
+          <Input aria-label="Search name, mobile number, location or Manpower ID" name="q" placeholder="Search name, phone, location or MP-0001" defaultValue={f.q} className="w-full sm:w-80" />
+          <Button type="submit" variant="primary">Search</Button>
+          <FilterModal filters={f} count={modalOn} />
+          {filtersOn > 0 && <LinkButton href={f.verification ? `/manpower?verification=${f.verification}` : "/manpower"} variant="ghost"><X className="h-4 w-4" aria-hidden />Clear all</LinkButton>}
         </FilterForm>
       </PeopleTable>
       <div className="mt-3"><Card><Pagination page={page} pageSize={25} total={total} hrefFor={(n) => `/manpower?${qs({ page: String(n) })}`} /></Card></div>
