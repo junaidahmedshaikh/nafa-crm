@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,21 @@ export function MultiSelect({
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const listId = useId();
+  // The list is fixed-positioned from the button's rectangle so a scrolling parent (the modal) can neither clip it nor grow because of it.
+  const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+      const flip = below < 200 && above > below;
+      setPos({ left: r.left, width: r.width, ...(flip ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), maxHeight: Math.max(140, Math.min(288, flip ? above : below)) });
+    };
+    place();
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [open, value.length]);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
@@ -35,8 +50,9 @@ export function MultiSelect({
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden />
       </button>
-      {open && (
-        <ul id={listId} role="listbox" aria-multiselectable="true" className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-lg">
+      {open && pos && (
+        <ul id={listId} role="listbox" aria-multiselectable="true" style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }} className="z-[60] overflow-y-auto overscroll-contain rounded-md border border-border bg-surface py-1 shadow-lg">
+          {value.length > 0 && <li role="presentation" className="flex items-center justify-between border-b border-border px-3 pb-1.5 pt-1 text-xs text-muted"><span>{value.length} selected</span><button type="button" onClick={() => onChange([])} className="font-medium text-foreground hover:underline">Clear</button></li>}
           {options.map((o) => {
             const on = value.includes(o.value);
             return (
