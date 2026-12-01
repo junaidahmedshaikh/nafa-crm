@@ -32,7 +32,14 @@ const PAY_TONE = { pending: "warning", partial: "info", paid: "success" } as con
 export async function ManpowerTab({
   supabase, projectId, sp, canManage, canWrite,
 }: { supabase: SupabaseClient; projectId: string; sp: Record<string, string | string[] | undefined>; canManage: boolean; canWrite: boolean }) {
-  const data = await getProjectManpower(supabase, projectId);
+  // A problem here (for example a missing database update) must not take the whole project page down: show it, with the reason, in place.
+  let data: Awaited<ReturnType<typeof getProjectManpower>>;
+  try {
+    data = await getProjectManpower(supabase, projectId);
+  } catch (e) {
+    console.error("[manpower tab]", e);
+    return <Card><EmptyState title="Manpower could not be loaded" description={e instanceof Error && /^Manpower|^Could not load manpower/.test(e.message) ? e.message : "Something went wrong while loading this project's manpower. Reload the page; if it keeps happening, the Manpower database update may be missing."} /></Card>;
+  }
   if (!data) return <EmptyState title="Project not found" />;
   const { project, assignments, attendance, payments } = data;
   const today = todayIST();
