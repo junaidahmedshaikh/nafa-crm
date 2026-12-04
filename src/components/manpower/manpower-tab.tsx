@@ -89,7 +89,6 @@ export async function ManpowerTab({
         <StatCard label="Manpower required" value={String(summary.required)} hint={summary.required ? (short ? `${short} still to assign` : "Fully staffed") : "Set the target below"} tone={short > 0 ? "bad" : "neutral"} />
         <StatCard label="Assigned" value={String(summary.assigned)} />
         <StatCard label="Confirmed" value={String(summary.confirmed)} tone={summary.confirmed > 0 && summary.confirmed === summary.assigned ? "good" : "neutral"} />
-        <StatCard label="Pending confirmation" value={String(summary.pending)} tone={summary.pending > 0 ? "bad" : "neutral"} />
         <StatCard label="Replacement required" value={String(summary.replacementRequired)} tone={summary.replacementRequired > 0 ? "bad" : "neutral"} hint="Declined or absent today" />
         <StatCard label="Present today" value={String(summary.presentToday)} tone={summary.presentToday > 0 ? "good" : "neutral"} />
         <StatCard label="Absent today" value={String(summary.absentToday)} tone={summary.absentToday > 0 ? "bad" : "neutral"} />

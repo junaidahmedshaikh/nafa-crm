@@ -153,7 +153,7 @@ export async function assignManpower(values: AssignInput): Promise<ActionResult<
       ];
       if (msgs.length) return fail(msgs.join("; "), undefined, "CONFLICT");
     }
-    const { error } = await supabase.from("manpower_assignments").insert(ids.map((person_id) => ({ ...a, project_id, person_id, status: "pending" })));
+    const { error } = await supabase.from("manpower_assignments").insert(ids.map((person_id) => ({ ...a, project_id, person_id, status: "confirmed" })));
     if (error) return fail(dbMessage(error));
     refresh(paths(project_id));
     return { ok: true, data: { count: ids.length } };
@@ -248,7 +248,7 @@ export async function replaceAssignment(id: string, v: { new_person_id: string; 
     if (e1) return fail(dbMessage(e1));
     const { error: e2 } = await supabase.from("manpower_assignments").insert({
       project_id: cur.project_id, person_id: v.new_person_id, role: cur.role, daily_rate: cur.daily_rate, start_date: from, end_date: cur.end_date, shift_start: cur.shift_start, shift_end: cur.shift_end,
-      reporting_location: cur.reporting_location, reporting_time: cur.reporting_time, instructions: cur.instructions, status: "pending", replaces_assignment_id: id,
+      reporting_location: cur.reporting_location, reporting_time: cur.reporting_time, instructions: cur.instructions, status: "confirmed", replaces_assignment_id: id,
     });
     if (e2) {
       await supabase.from("manpower_assignments").update({ status: cur.status, end_date: cur.end_date }).eq("id", id); // put it back

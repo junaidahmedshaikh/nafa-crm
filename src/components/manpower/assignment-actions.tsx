@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -50,7 +50,8 @@ export function AssignmentActions({ row, projectId, canWrite, canMoney, payments
   const item = "block w-full px-3 py-1.5 text-left text-xs font-medium hover:bg-surface-muted";
 
   return (
-    <div className="relative inline-block text-left" ref={box}>
+    <div className="relative inline-flex items-center gap-1 text-left" ref={box}>
+      {canMoney && <Button size="sm" aria-label={`Add payment for ${row.name}`} onClick={() => go("payment")}><Wallet className="h-4 w-4" aria-hidden />Add payment</Button>}
       <Button size="icon" variant="ghost" aria-label={`Actions for ${row.name}`} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal className="h-4 w-4" /></Button>
       {menu && (
         <div role="menu" className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg">
@@ -64,7 +65,7 @@ export function AssignmentActions({ row, projectId, canWrite, canMoney, payments
             <button role="menuitem" className={item} onClick={() => { setMenu(false); run(() => setAssignmentStatus(row.id, "declined"), "Marked as declined"); }}>Mark declined</button>
             <button role="menuitem" className={item} onClick={() => go("replace")}>Replace staff</button>
           </>}
-          {canMoney && <button role="menuitem" className={item} onClick={() => go("payment")}>Update payment</button>}
+          {canMoney && <button role="menuitem" className={item} onClick={() => go("payment")}>Add / view payments</button>}
           {canWrite && (open || row.status === "declined") && <button role="menuitem" className={`${item} text-danger`} onClick={() => go("remove")}>Remove assignment</button>}
         </div>
       )}
