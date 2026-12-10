@@ -1,5 +1,5 @@
 import { calculateDocument, type CalcConfig } from "@/lib/documents/calc";
-import { settingsToCompany, type DocSettings } from "@/lib/documents/build";
+import { settingsToCompany, type DocSettings, type SignatureOverride } from "@/lib/documents/build";
 import { parseStoredConfig } from "@/lib/documents/schemas";
 import { amountInWords } from "@/lib/documents/words";
 import type { DocItem, PurchaseOrderRender } from "@/lib/documents/types";
@@ -7,7 +7,8 @@ import type { DiscountSpec } from "@/lib/documents/calc";
 import type { PoFormValues, PoInput } from "./schemas";
 
 type Item = { description: string; notes?: string | null; unit?: string | null; qty: string | number; rate: string | number; discount?: DiscountSpec };
-type Like = {
+type Like = SignatureOverride & {
+  show_stamp?: boolean | null;
   reference_number?: string | null; po_date: string; delivery_date: string | null; valid_until: string | null; project_name?: string | null;
   vendor_name?: string | null; vendor_contact?: string | null; vendor_address?: string | null; vendor_email?: string | null; vendor_phone?: string | null; vendor_gstin?: string | null;
   client_name?: string | null; client_company?: string | null; client_address?: string | null; client_email?: string | null; client_phone?: string | null; client_gstin?: string | null;
@@ -19,7 +20,7 @@ export function assemblePo(d: Like, meta: { number: string | null; status: strin
   const calc = calculateDocument(d.items.map((i) => ({ qty: i.qty, rate: i.rate, discount: i.discount ?? null })), d.config);
   const t = (v?: string | null) => v ?? "";
   return {
-    kind: "purchase_order", number: meta.number, status: meta.status, date: d.po_date, reference: t(d.reference_number), project_name: t(d.project_name),
+    kind: "purchase_order", stamp: d.show_stamp !== false, number: meta.number, status: meta.status, date: d.po_date, reference: t(d.reference_number), project_name: t(d.project_name),
     delivery_date: d.delivery_date, valid_until: d.valid_until,
     vendor: { name: t(d.vendor_name), contact_person: t(d.vendor_contact), address: t(d.vendor_address), email: t(d.vendor_email), phone: t(d.vendor_phone), gstin: t(d.vendor_gstin) },
     client: { client_name: t(d.client_name), company: t(d.client_company), address: t(d.client_address), email: t(d.client_email), phone: t(d.client_phone), gstin: t(d.client_gstin), contact_person: t(d.client_name) },
@@ -28,7 +29,7 @@ export function assemblePo(d: Like, meta: { number: string | null; status: strin
     })),
     config: d.config, calc, amount_in_words: amountInWords(calc.grand_total),
     terms: { payment: t(d.payment_terms), delivery: t(d.delivery_terms), scope: t(d.scope_of_work), additional: t(d.additional_requirements), cancellation: t(d.cancellation_terms), notes: t(d.notes) },
-    company: settingsToCompany(s),
+    company: settingsToCompany(s, d),
   };
 }
 

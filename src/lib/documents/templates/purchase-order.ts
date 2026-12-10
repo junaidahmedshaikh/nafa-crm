@@ -3,12 +3,12 @@ import {
   escMultiline,
   flexAlign,
   htmlDocument,
-  logoDataUri,
   longDate,
   money,
   qtyText,
   RUPEE,
   signatureBox,
+  companyStampDataUri,
 } from "./base";
 import type { PurchaseOrderRender } from "../types";
 
@@ -25,8 +25,6 @@ const PO_CSS = `
 /* Header: two-column editorial masthead */
 .po-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:24pt;padding-bottom:10pt;border-bottom:1pt solid #111}
 .po-brand{max-width:270pt}
-.po-brand-top{display:flex;align-items:center;gap:8pt;margin-bottom:3pt}
-.po-brand-top img{height:16pt;width:auto;display:block}
 .po-co-name{font-size:9.8pt;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#111;line-height:1.2}
 .po-tagline{font-size:6.8pt;color:#52525b;letter-spacing:.03em;margin-top:1pt}
 .po-co-meta{margin-top:4pt;font-size:6.9pt;line-height:1.36;color:#6b7280}
@@ -94,6 +92,7 @@ const PO_CSS = `
 /* 9. Authorized Signature */
 .po-sig-section{margin-top:10pt;padding-top:4pt;display:flex;justify-content:space-between;align-items:flex-end;gap:24pt;break-inside:avoid}
 .po-stamp{width:92pt;height:38pt;border:.75pt dashed #d4d4d8;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3pt;font-size:5.7pt;letter-spacing:.1em;text-transform:uppercase;color:#a1a1aa;flex:none}
+.po-stamp-img{width:64pt;height:64pt;object-fit:contain;flex:none}
 .po-sig-block{flex:1;display:flex;flex-direction:column}
 .po-sig-blank{height:24pt;min-width:145pt;border-bottom:.5pt solid #d4d4d8}
 .po-sig-img-wrap{padding-bottom:3pt;border-bottom:.5pt solid #d4d4d8}
@@ -141,7 +140,9 @@ function summaryRows(calc: PurchaseOrderRender["calc"], cfg: PurchaseOrderRender
 
 export function renderPurchaseOrderHtml(d: PurchaseOrderRender): string {
   const { calc, config: cfg, company: co, client, vendor } = d;
-  const sig = co.signature;
+  const stamp = d.stamp ? companyStampDataUri() : null;
+  // The company default "signature" may be the stamp itself: never print it twice.
+  const sig = stamp && co.signature?.data_uri === stamp ? null : co.signature;
   const sumRows = summaryRows(calc, cfg);
 
   const siteHost = co.website.replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -201,9 +202,6 @@ export function renderPurchaseOrderHtml(d: PurchaseOrderRender): string {
   const body = `<div class="po-sheet">
   <header class="po-hdr">
     <div class="po-brand">
-      <div class="po-brand-top">
-        <img src="${logoDataUri()}" alt="NAFA Events &amp; Activations">
-      </div>
       <div class="po-co-name">${esc(co.name.toUpperCase())}</div>
       <div class="po-tagline">Event Management &bull; Brand Activations &bull; Experiential Marketing</div>
       <div class="po-co-meta">
@@ -334,7 +332,7 @@ export function renderPurchaseOrderHtml(d: PurchaseOrderRender): string {
   }
 
   <section class="po-sig-section">
-    <div class="po-stamp">Company stamp</div>
+    ${stamp ? `<img class="po-stamp-img" src="${stamp}" alt="Company stamp">` : `<div class="po-stamp">Company stamp</div>`}
     <div class="po-sig-block" style="align-items:${flexAlign(sig?.align ?? "right")}">
       ${sig ? `<div class="po-sig-img-wrap">${signatureBox(sig)}</div>` : `<div class="po-sig-blank"></div>`}
       <div class="po-sig-for">${esc(co.signatory_label)}</div>

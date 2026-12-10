@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DocSettings } from "@/lib/documents/build";
 import { renderHtml, pdfFileName } from "@/lib/documents/render";
-import { poFromInput, newPoValues, poValuesFromRows } from "@/lib/purchase-orders/build";
+import { assemblePo, poFromInput, newPoValues, poValuesFromRows } from "@/lib/purchase-orders/build";
 import { isClosed, poInputSchema, type PoFormValues } from "@/lib/purchase-orders/schemas";
 
 const settings = {
@@ -64,5 +64,19 @@ describe("purchase order form rules", () => {
   });
   it("treats completed and cancelled orders as closed", () => {
     expect(isClosed("completed") && isClosed("cancelled") && !isClosed("sent")).toBe(true);
+  });
+});
+
+describe("purchase order signature and stamp", () => {
+  const signed = { ...settings, signature_data_uri: "data:image/png;base64,iVBORw0KGgoAAAA=", show_signature: true } as DocSettings;
+  const doc = (choice: Record<string, unknown> = {}) => renderHtml(assemblePo({ ...poInputSchema.parse(form()), ...choice } as never, { number: "N", status: "draft" }, signed));
+
+  it("prints both by default", () => {
+    expect(doc()).toContain('alt="Company stamp"');
+    expect(doc()).toContain('alt="Authorised signature"');
+  });
+  it("lets an order drop either one", () => {
+    expect(doc({ show_stamp: false })).not.toContain('alt="Company stamp"');
+    expect(doc({ signature_mode: "off" })).not.toContain('alt="Authorised signature"');
   });
 });

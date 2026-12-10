@@ -721,7 +721,7 @@ export async function saveCompanySignature(v: { data_uri?: string | null; width_
 }
 
 /** Per-document choice while the document is still a draft: company default, none, or this document's own image. */
-export async function setDocumentSignature(type: DocType, id: string, v: { mode: string; data_uri?: string | null }): Promise<ActionResult> {
+export async function setDocumentSignature(type: DocType, id: string, v: { mode: string; data_uri?: string | null; stamp?: boolean }): Promise<ActionResult> {
   return authorized(async ({ supabase }) => {
     if (!isUuid(id) || !(type in BASE)) return fail("Document not found.");
     if (!SIGNATURE_MODES.includes(v.mode as SignatureMode)) return fail("Choose how the signature should appear.");
@@ -732,8 +732,10 @@ export async function setDocumentSignature(type: DocType, id: string, v: { mode:
     }
     const table = { quotation: "quotations", invoice: "invoices", proposal: "proposals", purchase_order: "purchase_orders" }[type];
     const stateCol = type === "invoice" ? "state" : "status";
-    const { data, error } = await supabase.from(table)
-      .update({ signature_mode: v.mode, signature_data_uri: v.mode === "custom" ? v.data_uri : null, updated_at: new Date().toISOString() }).eq("id", id).eq(stateCol, "draft").select("id").maybeSingle();
+    const update = supabase.from(table)
+      .update({ signature_mode: v.mode, signature_data_uri: v.mode === "custom" ? v.data_uri : null, updated_at: new Date().toISOString(), ...(type === "purchase_order" && { show_stamp: v.stamp !== false }) }).eq("id", id);
+    // A purchase order stays editable until it is closed; the other documents lock once issued.
+    const { data, error } = await (type === "purchase_order" ? update.not("status", "in", "(completed,cancelled)") : update.eq(stateCol, "draft")).select("id").maybeSingle();
     if (error) return fail(signatureDbMessage(error));
     if (!data) return fail("Only draft documents can change their signature. An issued document keeps the signature it was issued with.");
     refresh([`${BASE[type]}/${id}`]);

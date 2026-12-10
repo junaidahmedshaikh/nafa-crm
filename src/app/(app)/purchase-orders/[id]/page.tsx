@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DocumentSignature } from "@/components/documents/document-signature";
 import { DocStatusBadge } from "@/components/documents/status-badge";
 import { PoActions } from "@/components/purchase-orders/po-actions";
 import { Card, CardHeader, DetailList, PageHeader } from "@/components/ui/layout";
 import { requireMember } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/datetime";
-import { getActivity, getEmails } from "@/lib/documents/repo";
+import { getActivity, getDocSettings, getEmails } from "@/lib/documents/repo";
 import { formatINR } from "@/lib/format";
 import { getPoFull, getStatusHistory } from "@/lib/purchase-orders/repo";
-import { PO_STATUS_LABELS, type PoStatus } from "@/lib/purchase-orders/schemas";
+import { PO_STATUS_LABELS, isClosed, type PoStatus } from "@/lib/purchase-orders/schemas";
 
 export const metadata = { title: "Purchase order" };
 
@@ -19,6 +20,7 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps<"/pu
   if (!full) notFound();
   const { row } = full;
   const status = row.status as PoStatus;
+  const settings = await getDocSettings();
   const [history, activity, emails] = await Promise.all([getStatusHistory(supabase, id), getActivity(supabase, "purchase_order", id), getEmails(supabase, "purchase_order", id)]);
   const label = (s: string | null) => (s ? PO_STATUS_LABELS[s as PoStatus] ?? s : "—");
 
@@ -58,6 +60,10 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps<"/pu
               ]} />
             </div>
           </Card>
+          <DocumentSignature
+            type="purchase_order" id={id} editable={!isClosed(status)} ready={"signature_mode" in row} mode={row.signature_mode === "off" || row.signature_mode === "custom" ? row.signature_mode : "default"}
+            customUri={row.signature_data_uri ?? null} companyHasSignature={!!settings.signature_data_uri} companyOn={settings.show_signature !== false} stamp={row.show_stamp !== false}
+          />
           <Card>
             <CardHeader title="Status history" />
             <ol className="space-y-3 p-5">

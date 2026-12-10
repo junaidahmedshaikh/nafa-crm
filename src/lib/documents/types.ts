@@ -114,6 +114,8 @@ export type PurchaseOrderTerms = { payment: string; delivery: string; scope: str
 
 export type PurchaseOrderRender = {
   kind: "purchase_order";
+  /** Print the company stamp image (otherwise an empty box to stamp by hand). */
+  stamp: boolean;
   number: string | null;
   status: string;
   date: string;
