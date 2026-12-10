@@ -22,14 +22,17 @@ export const getDocSettings = cache(async (): Promise<DocSettings> => {
   return data as DocSettings;
 });
 
-export async function getNextDocumentNumber(supabase: SupabaseClient, docType: "quotation" | "invoice" | "proposal"): Promise<string> {
+export async function getNextDocumentNumber(supabase: SupabaseClient, docType: "quotation" | "invoice" | "proposal" | "purchase_order"): Promise<string> {
   const { data } = await supabase
     .from("document_sequences")
     .select("prefix, padding, next_number")
     .eq("doc_type", docType)
     .maybeSingle();
-  const yy = new Date().getFullYear().toString().slice(-2);
-  if (!data) return docType === "quotation" ? `NAFA-QUO-${yy}-001` : docType === "invoice" ? `NAFA-INV-${yy}-001` : `NAFA-PROP-${yy}-001`;
+  const yy = todayIST().slice(2, 4);
+  if (!data) {
+    if (docType === "purchase_order") return `NAFA-PO-${yy}-013`;
+    return docType === "quotation" ? `NAFA-QUO-${yy}-001` : docType === "invoice" ? `NAFA-INV-${yy}-001` : `NAFA-PROP-${yy}-001`;
+  }
   const prefix = data.prefix.replace("{YY}", yy);
   return `${prefix}${String(data.next_number).padStart(data.padding, "0")}`;
 }
@@ -204,7 +207,7 @@ export async function loadProposalImages(supabase: SupabaseClient, proposalId: s
   return map;
 }
 
-export async function getActivity(supabase: SupabaseClient, type: "quotation" | "invoice" | "proposal", id: string) {
+export async function getActivity(supabase: SupabaseClient, type: "quotation" | "invoice" | "proposal" | "purchase_order", id: string) {
   const { data } = await supabase
     .from("document_activity").select("id, action, summary, created_at, author:profiles(full_name)").eq("doc_type", type).eq("doc_id", id)
     .order("created_at", { ascending: false }).limit(100);
@@ -217,7 +220,7 @@ export type DocumentEmailLog = {
 };
 
 /** Email history of one document, newest first. Works before the CC/BCC migration has been applied (those fields come back empty). */
-export async function getEmails(supabase: SupabaseClient, type: "quotation" | "invoice" | "proposal", id: string): Promise<DocumentEmailLog[]> {
+export async function getEmails(supabase: SupabaseClient, type: "quotation" | "invoice" | "proposal" | "purchase_order", id: string): Promise<DocumentEmailLog[]> {
   const base = "id, to_email, subject, body, status, error, sent_at, sender:profiles(full_name)";
   const load = (cols: string) =>
     supabase.from("document_emails").select(cols).eq("doc_type", type).eq("doc_id", id).order("sent_at", { ascending: false }).limit(100);

@@ -1,10 +1,11 @@
 import { SignatureSettings } from "@/components/documents/signature-settings";
 import { asAlign, clampWidth } from "@/lib/documents/signature";
+import { companyStampDataUri } from "@/lib/documents/templates/base";
 import { DocumentSettingsForm, NumberingForm, type SequenceRow } from "@/components/documents/document-settings-form";
 import { emailConfigured } from "@/lib/documents/email";
 import { PageHeader } from "@/components/ui/layout";
 import { requireMember } from "@/lib/auth";
-import { getDocSettings } from "@/lib/documents/repo";
+import { getDocSettings, todayIST } from "@/lib/documents/repo";
 import { editableTerms, termsToLines, TERMS_TYPES } from "@/lib/documents/invoice-terms";
 import type { DocumentSettingsValues } from "@/lib/documents/schemas";
 
@@ -14,7 +15,7 @@ export default async function DocumentSettingsPage() {
   const { supabase, profile } = await requireMember();
   const s = await getDocSettings();
   const { data: seq } = await supabase.from("document_sequences").select("doc_type, prefix, padding, next_number").order("doc_type");
-  const order = ["quotation", "proposal", "invoice"];
+  const order = ["quotation", "proposal", "invoice", "purchase_order"];
   const rows = ((seq ?? []) as SequenceRow[]).sort((a, b) => order.indexOf(a.doc_type) - order.indexOf(b.doc_type));
 
   const defaults: DocumentSettingsValues = {
@@ -40,15 +41,16 @@ export default async function DocumentSettingsPage() {
       <PageHeader
         title="Document settings"
         breadcrumbs={[{ label: "Settings", href: "/settings" }, { label: "Documents" }]}
-        description={`Company details, bank details, defaults, wording and numbering for quotations, proposals and invoices. Email delivery is ${emailConfigured() ? "configured" : "not configured (see README → Email)"}.`}
+        description={`Company details, bank details, defaults, wording and numbering for quotations, proposals, invoices and purchase orders. Email delivery is ${emailConfigured() ? "configured" : "not configured (see README → Email)"}.`}
       />
       <div className="max-w-4xl space-y-8">
         <SignatureSettings
           ready={"signature_width_pt" in s} canEdit={admin} signatoryLabel={s.signatory_label}
+          stampDataUri={companyStampDataUri()}
           initial={{ data_uri: s.signature_data_uri ?? null, width_pt: clampWidth(s.signature_width_pt), align: asAlign(s.signature_align), show: s.show_signature !== false }}
         />
         <DocumentSettingsForm defaults={defaults} canEdit={admin} termsReady={termsReady} />
-        <NumberingForm rows={rows} canEdit={admin} />
+        <NumberingForm rows={rows} canEdit={admin} yy={todayIST().slice(2, 4)} />
       </div>
     </>
   );

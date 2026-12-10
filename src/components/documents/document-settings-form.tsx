@@ -124,18 +124,26 @@ export function DocumentSettingsForm({ defaults, canEdit, termsReady = false }: 
   );
 }
 
-export type SequenceRow = { doc_type: "quotation" | "proposal" | "invoice"; prefix: string; padding: number; next_number: number };
+export type SequenceRow = { doc_type: "quotation" | "proposal" | "invoice" | "purchase_order"; prefix: string; padding: number; next_number: number };
 
-export function NumberingForm({ rows, canEdit }: { rows: SequenceRow[]; canEdit: boolean }) {
+const SEQUENCE_LABELS: Record<SequenceRow["doc_type"], string> = {
+  quotation: "Quotations",
+  proposal: "Proposals",
+  invoice: "Invoices",
+  purchase_order: "Purchase orders",
+};
+
+export function NumberingForm({ rows, canEdit, yy = "26" }: { rows: SequenceRow[]; canEdit: boolean; yy?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [errors, setErrors] = useState<Record<string, Record<string, string>>>({});
-  const preview = (r: { prefix: string; padding: string | number; next: string | number }) => `${r.prefix}${String(r.next).padStart(Number(r.padding) || 1, "0")}`;
+  const preview = (r: { prefix: string; padding: string | number; next: string | number }) =>
+    `${r.prefix.replace("{YY}", yy)}${String(r.next).padStart(Number(r.padding) || 1, "0")}`;
 
   return (
     <section className="rounded-lg border border-border bg-surface p-5" aria-labelledby="num-h">
       <h2 id="num-h" className="text-sm font-semibold">Document numbering</h2>
-      <p className="mb-4 text-xs text-muted">Numbers are allocated atomically when a document is issued — drafts have none. A number is never reused, so the next number can only go up.</p>
+      <p className="mb-4 text-xs text-muted">Numbers are allocated atomically (on issue for quotations, proposals and invoices; on save for purchase orders). A number is never reused, so the next number can only go up.</p>
       <div className="space-y-4">
         {rows.map((r) => (
           <form key={r.doc_type} className="grid items-end gap-3 sm:grid-cols-12"
@@ -148,7 +156,7 @@ export function NumberingForm({ rows, canEdit }: { rows: SequenceRow[]; canEdit:
                 else { setErrors((s) => ({ ...s, [r.doc_type]: res.fieldErrors ?? {} })); toast.error(res.error); }
               });
             }}>
-            <p className="text-sm font-medium capitalize sm:col-span-2">{r.doc_type}s</p>
+            <p className="text-sm font-medium sm:col-span-2">{SEQUENCE_LABELS[r.doc_type]}</p>
             <Field label="Prefix" className="sm:col-span-3" error={errors[r.doc_type]?.prefix}>{(p) => <Input {...p} name="prefix" defaultValue={r.prefix} disabled={!canEdit} />}</Field>
             <Field label="Digits" className="sm:col-span-2" error={errors[r.doc_type]?.padding}>{(p) => <Input {...p} name="padding" defaultValue={String(r.padding)} inputMode="numeric" disabled={!canEdit} />}</Field>
             <Field label="Next number" className="sm:col-span-2" error={errors[r.doc_type]?.next_number} hint={`Next: ${preview({ prefix: r.prefix, padding: r.padding, next: r.next_number })}`}>{(p) => <Input {...p} name="next_number" defaultValue={String(r.next_number)} inputMode="numeric" disabled={!canEdit} />}</Field>

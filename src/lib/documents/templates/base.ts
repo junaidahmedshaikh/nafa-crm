@@ -18,6 +18,7 @@ function dataUri(file: string, mime: string): string {
 }
 
 export const logoDataUri = () => dataUri("logo.png", "image/png");
+export const companyStampDataUri = () => dataUri("company-stamp.png", "image/png");
 
 /** The signature image in a fixed box (aspect fitted inside, aligned as configured). Re-validated here so only a safe data URI is ever embedded. */
 export function signatureBox(sig: SignatureInfo | null | undefined): string {

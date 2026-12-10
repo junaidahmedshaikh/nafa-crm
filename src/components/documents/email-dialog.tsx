@@ -12,8 +12,8 @@ import { getDocumentEmailDraft, sendDocumentEmail, type DocumentEmailDraft } fro
 import { formatDateTime } from "@/lib/datetime";
 import type { DocumentEmailLog } from "@/lib/documents/repo";
 
-type DocType = "quotation" | "invoice" | "proposal";
-const LABEL: Record<DocType, string> = { quotation: "quotation", invoice: "invoice", proposal: "proposal" };
+type DocType = "quotation" | "invoice" | "proposal" | "purchase_order";
+const LABEL: Record<DocType, string> = { quotation: "quotation", invoice: "invoice", proposal: "proposal", purchase_order: "purchase order" };
 const SOURCE_HINT = { document: "From the client details on this document.", contact: "From the linked contact record.", company: "From a contact of the linked company." } as const;
 const modalSize = "max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto";
 

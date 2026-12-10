@@ -1,5 +1,5 @@
 /** Default "Send by Email" wording for documents. Pure (no I/O) so the server action, the dialog and the tests share it. */
-export type EmailDocType = "quotation" | "invoice" | "proposal";
+export type EmailDocType = "quotation" | "invoice" | "proposal" | "purchase_order";
 
 const BRAND = "NAFA Events & Activations";
 export const SIGNATURE = ["Regards,", "Team NAFA", BRAND, "www.nafaevents.in", "contact@nafaevents.in", "+91 81695 12822"].join("\n");
@@ -16,6 +16,11 @@ const BODY: Record<EmailDocType, string[]> = {
     "Kindly review the details and let us know if any further information is required.",
     "We appreciate your business and look forward to continuing our association.",
   ],
+  purchase_order: [
+    "Please find attached our purchase order for your review and confirmation.",
+    "Kindly acknowledge receipt and let us know if you need any clarification on the scope, quantities or timelines.",
+    "We look forward to your confirmation.",
+  ],
   proposal: [
     "Please find attached our proposal for your review.",
     "Please feel free to contact us if you require any clarification or adjustments.",
@@ -23,7 +28,7 @@ const BODY: Record<EmailDocType, string[]> = {
   ],
 };
 
-const LABEL: Record<EmailDocType, string> = { quotation: "Quotation", invoice: "Invoice", proposal: "Proposal" };
+const LABEL: Record<EmailDocType, string> = { quotation: "Quotation", invoice: "Invoice", proposal: "Proposal", purchase_order: "Purchase Order" };
 
 export function documentEmailDraft(type: EmailDocType, doc: { number: string; clientName?: string | null; clientCompany?: string | null }) {
   const greeting = doc.clientName?.trim() || doc.clientCompany?.trim() || "Sir/Madam";

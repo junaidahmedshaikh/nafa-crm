@@ -7,7 +7,7 @@ import type { InvoiceRender, RenderOptions } from "../types";
  * x = 38 pt with the Sr. No. column hanging into the left margin, 5.8–7.5 pt type, 21.8 pt ruled rows.
  * Page coordinates minus the margin (25.2 pt) are used for absolute positions.
  */
-const CSS = `
+export const INVOICE_CSS = `
 @page{size:A4;margin:25.2pt 93.8pt 24.6pt 25.2pt}
 .sheet{width:476pt;position:relative;font-size:6.7pt;line-height:1.103;display:flex;flex-direction:column;min-height:790.2pt;letter-spacing:-.008em}
 .sheet>*{flex:none}
@@ -84,13 +84,12 @@ const STATUS_LABEL: Record<string, string> = {
   draft: "DRAFT", issued: "ISSUED", partially_paid: "PARTIALLY PAID", paid: "PAID", overdue: "OVERDUE", cancelled: "CANCELLED",
 };
 
-const rupees = (v: number | string) => `<span class="rs">${RUPEE}</span>${money(v)}`;
+export const rupees = (v: number | string) => `<span class="rs">${RUPEE}</span>${money(v)}`;
 const rupeesSp = (v: number | string) => `${RUPEE} ${money(v)}`;
 
-export function renderInvoiceHtml(d: InvoiceRender, opts: RenderOptions = {}): string {
-  const { calc, config: cfg, company: co, client, project } = d;
+/** The Subtotal … Round off rows of the totals box, shared by invoices and purchase orders. */
+export function summaryRows(calc: InvoiceRender["calc"], cfg: InvoiceRender["config"]): [string, string][] {
   const rate = Number(cfg.tax.rate);
-
   const sumRows: [string, string][] = [["Subtotal", rupees(calc.subtotal)]];
   if (calc.discount > 0) sumRows.push([`Discount (${RUPEE})`, `−${rupees(calc.discount)}`]);
   if (cfg.agency_fee.enabled && calc.agency_fee > 0) sumRows.push([`Agency fee ${Number(cfg.agency_fee.rate)}% (${RUPEE})`, rupees(calc.agency_fee)]);
@@ -103,6 +102,14 @@ export function renderInvoiceHtml(d: InvoiceRender, opts: RenderOptions = {}): s
   }
   if (calc.other_charges !== 0) sumRows.push([`Other Charges (${RUPEE})`, rupees(calc.other_charges)]);
   if (calc.round_off !== 0) sumRows.push([`Round off (${RUPEE})`, (calc.round_off > 0 ? "+" : "−") + rupees(Math.abs(calc.round_off))]);
+
+  return sumRows;
+}
+
+export function renderInvoiceHtml(d: InvoiceRender, opts: RenderOptions = {}): string {
+  const { calc, config: cfg, company: co, client, project } = d;
+
+  const sumRows = summaryRows(calc, cfg);
 
   const ph = (t: string) => `<span style="font-size:6.7pt">${t}</span>`;
   const REF = !!opts.referenceLayout;
@@ -209,5 +216,5 @@ ${termsHtml}
 <div class="foot"><div class="ty">Thank you for your business.</div>
 <div class="co">${esc(co.name)}&nbsp;&nbsp;|&nbsp;&nbsp;${esc(co.email)}&nbsp;&nbsp;|&nbsp;&nbsp;${esc(co.phone)}&nbsp;&nbsp;|&nbsp;&nbsp;${esc(site ? `www.${site.replace(/^www\./, "")}` : "")}</div></div>
 </div>`;
-  return htmlDocument({ title: `Invoice ${d.number ?? "DRAFT"}`, css: CSS, body });
+  return htmlDocument({ title: `Invoice ${d.number ?? "DRAFT"}`, css: INVOICE_CSS, body });
 }

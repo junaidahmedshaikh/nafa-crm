@@ -11,6 +11,8 @@ import { calculateDocument, computeMilestones, type CalcConfig } from "@/lib/doc
 import { sendEmailWithPdf, emailConfigured } from "@/lib/documents/email";
 import { linesToTerms } from "@/lib/documents/invoice-terms";
 import { documentEmailDraft } from "@/lib/documents/email-template";
+import { poFromRows } from "@/lib/purchase-orders/build";
+import { getPoFull } from "@/lib/purchase-orders/repo";
 import { renderHtml, renderPdf, pdfFileName, type AnyRender } from "@/lib/documents/render";
 import {
   getDocSettings, getInvoiceFull, getProposalFull, getQuotationFull, loadProposalImages, loadProposalRender, todayIST,
@@ -25,8 +27,8 @@ import { onInvoiceCancelled, onInvoicePayment } from "@/lib/scheduled/alerts";
 import { limitUser, TOO_MANY } from "@/lib/rate-limit";
 import { fail, friendlyDbError, isUuid, refresh } from "./util";
 
-type DocType = "quotation" | "invoice" | "proposal";
-const BASE: Record<DocType, string> = { quotation: "/quotations", invoice: "/invoices", proposal: "/proposals" };
+type DocType = "quotation" | "invoice" | "proposal" | "purchase_order";
+const BASE: Record<DocType, string> = { quotation: "/quotations", invoice: "/invoices", proposal: "/proposals", purchase_order: "/purchase-orders" };
 
 const DB_MESSAGES: Record<string, string> = {
   NOT_EDITABLE: "Only draft documents can be edited. Issued documents are locked — create a revision or a corrected draft instead.",
@@ -204,7 +206,7 @@ export async function setMilestonePaid(quotationId: string, position: number, pa
 export async function deleteDraft(type: DocType, id: string): Promise<ActionResult> {
   return authorized(async ({ supabase }) => {
     if (!isUuid(id)) return fail("Document not found.");
-    const table = { quotation: "quotations", invoice: "invoices", proposal: "proposals" }[type];
+    const table = { quotation: "quotations", invoice: "invoices", proposal: "proposals", purchase_order: "purchase_orders" }[type];
     const col = type === "invoice" ? "state" : "status";
     const { data, error } = await supabase.from(table).delete().eq("id", id).eq(col, "draft").select("id");
     if (error) return fail(dbMessage(error));
@@ -529,7 +531,7 @@ export async function saveSequence(docType: DocType, input: { prefix: string; pa
     const { data, error } = await supabase.from("document_sequences").update({ prefix, padding, next_number: next }).eq("doc_type", docType).select("doc_type").maybeSingle();
     if (error) return fail(error.message.includes("SEQUENCE_CANNOT_DECREASE") ? "The next number can only go up — numbers are never reused." : dbMessage(error), { next_number: "Cannot go down" });
     if (!data) return fail("Numbering could not be saved (no permission).");
-    refresh(["/settings/documents"]);
+    refresh(["/settings/documents", "/quotations/new", "/invoices/new", "/proposals/new", "/purchase-orders/new"]);
     return { ok: true };
   });
 }
@@ -585,6 +587,13 @@ async function loadForEmail(supabase: SupabaseClient, type: DocType, id: string)
     if (!f) return null;
     row = f.row; render = invoiceFromRows(f.row, f.items, f.received, todayIST(), await getDocSettings());
     if (f.row.state === "cancelled") blocked = "This invoice has been cancelled, so it cannot be emailed.";
+  } else if (type === "purchase_order") {
+    const f = await getPoFull(supabase, id);
+    if (!f) return null;
+    // A purchase order goes to the vendor: its email and contact stand in for the "client" fields the composer reads.
+    row = { ...f.row, client_email: String(f.row.vendor_email ?? ""), client_name: String(f.row.vendor_contact || f.row.vendor_name || ""), client_company: String(f.row.vendor_name ?? "") };
+    render = poFromRows(f.row, f.items, await getDocSettings());
+    if (f.row.status === "cancelled") blocked = "This purchase order has been cancelled, so it cannot be emailed.";
   } else {
     const f = await getProposalFull(supabase, id);
     if (!f) return null;
@@ -674,6 +683,11 @@ export async function sendDocumentEmail(
     refresh([`${BASE[type]}/${id}`]);
     if (!result.ok) return fail(`The email was NOT sent: ${result.error}`);
     const copies = cc.length + bcc.length;
+    if (type === "purchase_order") {
+      // Record who it went to and when; a PO that was still waiting to go out is now "sent" (the status trigger writes the history).
+      await supabase.from("purchase_orders").update({ sent_at: new Date().toISOString(), sent_to: to }).eq("id", id);
+      await supabase.from("purchase_orders").update({ status: "sent" }).eq("id", id).in("status", ["draft", "pending_approval", "approved"]);
+    }
     await supabase.rpc("log_document_activity", {
       p_type: type, p_id: id, p_action: "emailed", p_summary: `Emailed to ${to}${copies ? ` (+${copies} in CC/BCC)` : ""}`, p_meta: { provider_id: result.providerId },
     });
@@ -716,7 +730,7 @@ export async function setDocumentSignature(type: DocType, id: string, v: { mode:
       const bad = checkSignatureUri(v.data_uri);
       if (bad) return fail(bad, { signature: bad });
     }
-    const table = { quotation: "quotations", invoice: "invoices", proposal: "proposals" }[type];
+    const table = { quotation: "quotations", invoice: "invoices", proposal: "proposals", purchase_order: "purchase_orders" }[type];
     const stateCol = type === "invoice" ? "state" : "status";
     const { data, error } = await supabase.from(table)
       .update({ signature_mode: v.mode, signature_data_uri: v.mode === "custom" ? v.data_uri : null, updated_at: new Date().toISOString() }).eq("id", id).eq(stateCol, "draft").select("id").maybeSingle();

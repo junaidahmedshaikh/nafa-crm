@@ -3,6 +3,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Stamp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/form";
@@ -26,8 +27,8 @@ export function SignaturePreview({ uri, width, align, label }: { uri: string | n
 }
 
 export function SignatureSettings({
-  initial, signatoryLabel, canEdit, ready,
-}: { initial: { data_uri: string | null; width_pt: number; align: SignatureAlign; show: boolean }; signatoryLabel: string; canEdit: boolean; ready: boolean }) {
+  initial, signatoryLabel, canEdit, ready, stampDataUri,
+}: { initial: { data_uri: string | null; width_pt: number; align: SignatureAlign; show: boolean }; signatoryLabel: string; canEdit: boolean; ready: boolean; stampDataUri?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [uri, setUri] = useState<string | null>(initial.data_uri);
@@ -50,12 +51,20 @@ export function SignatureSettings({
   return (
     <section className="rounded-lg border border-border bg-surface p-5" aria-labelledby="sig-h">
       <h2 id="sig-h" className="text-sm font-semibold">Company signature</h2>
-      <p className="mb-4 mt-0.5 text-xs text-muted">The authorised signature printed above the signatory name on quotations, invoices and proposals. Each draft document can switch it off or use its own image.</p>
+      <p className="mb-4 mt-0.5 text-xs text-muted">The authorised signature printed above the signatory name on quotations, invoices, proposals and purchase orders. Uses the NAFA Events company stamp by default unless replaced.</p>
       {!ready && <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">Run the database update <code>supabase/migrations/20261128000001_signature_upload.sql</code> once to enable signatures.</p>}
       {ready && !canEdit && <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">Only an administrator can change the company signature.</p>}
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-4">
           <SignatureUploader value={uri} onChange={setUri} disabled={dis} error={err} />
+          {stampDataUri && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" disabled={dis || uri === stampDataUri} onClick={() => { setErr(undefined); setUri(stampDataUri); setShow(true); }}>
+                <Stamp className="h-4 w-4" aria-hidden />
+                {uri === stampDataUri ? "Using NAFA company stamp" : "Use NAFA company stamp"}
+              </Button>
+            </div>
+          )}
           <Field label={`Size — ${width} pt wide`} hint="Height follows the image shape.">
             {(p) => <input {...p} type="range" min={SIGNATURE_WIDTH.min} max={SIGNATURE_WIDTH.max} step={5} value={width} disabled={dis} onChange={(e) => setWidth(Number(e.target.value))} className="w-full accent-[var(--color-accent,currentColor)]" />}
           </Field>

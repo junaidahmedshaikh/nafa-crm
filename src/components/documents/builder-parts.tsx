@@ -14,6 +14,8 @@ import { formatINR } from "@/lib/format";
 import type { ActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+export type CompanyPick = { id: string; name: string; address: string; contact_id: string | null; contact_name: string; email: string; phone: string };
+
 /** The parts of both document forms that the shared editors read/write. */
 export type CommonValues = Pick<
   QuotationFormValues,
@@ -51,13 +53,36 @@ export function useLiveCalc() {
 // ---------------------------------------------------------------------------
 // Client / CRM link
 // ---------------------------------------------------------------------------
-export function ClientSection({ leads, onLead, requireNames }: { leads: LeadOption[]; onLead?: (lead: LeadOption) => void; requireNames?: boolean }) {
+export function ClientSection({ leads, onLead, requireNames, companies }: { leads: LeadOption[]; onLead?: (lead: LeadOption) => void; requireNames?: boolean; companies?: CompanyPick[] }) {
   const { register, setValue, control, formState: { errors } } = useCommonForm();
   const leadId = useWatch({ control, name: "lead_id" });
   return (
     <FormSection title="Client" description="Linked to your CRM. Selecting a lead fills the details below — you can still edit them for this document.">
       <input type="hidden" {...register("company_id")} />
       <input type="hidden" {...register("contact_id")} />
+      {companies && (
+        <Field label="CRM company" className="sm:col-span-2" hint="Optional. Fills the company and its first contact; you can still edit the details below.">
+          {(p) => (
+            <Select
+              {...p} defaultValue=""
+              onChange={(e) => {
+                const c = companies.find((x) => x.id === e.target.value);
+                if (!c) return;
+                setValue("company_id", c.id, { shouldDirty: true });
+                setValue("contact_id", c.contact_id ?? "");
+                setValue("client_company", c.name, { shouldDirty: true });
+                setValue("client_name", c.contact_name, { shouldDirty: true });
+                setValue("client_email", c.email, { shouldDirty: true });
+                setValue("client_phone", c.phone, { shouldDirty: true });
+                setValue("client_address", c.address, { shouldDirty: true });
+              }}
+            >
+              <option value="">— Choose a company —</option>
+              {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          )}
+        </Field>
+      )}
       <Field label="CRM lead" className="sm:col-span-2" hint="Optional. Links this document to the lead, company and contact.">
         {(p) => (
           <Select
@@ -98,7 +123,7 @@ export function ClientSection({ leads, onLead, requireNames }: { leads: LeadOpti
 // ---------------------------------------------------------------------------
 // Line items
 // ---------------------------------------------------------------------------
-export function ItemsEditor({ catalogue, showHsn }: { catalogue: Product[]; showHsn?: boolean }) {
+export function ItemsEditor({ catalogue, showHsn, showUnit }: { catalogue: Product[]; showHsn?: boolean; showUnit?: boolean }) {
   const { control, register, formState: { errors } } = useCommonForm();
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
   const live = useLiveCalc();
@@ -165,7 +190,8 @@ export function ItemsEditor({ catalogue, showHsn }: { catalogue: Product[]; show
                     )}
                   </Field>
                   {showHsn && <Field label="HSN/SAC" className="md:col-span-2">{(p) => <Input {...p} {...register(`items.${i}.hsn_sac`)} />}</Field>}
-                  <Field label="Item note (optional)" className={showHsn ? "md:col-span-5" : "md:col-span-7"}>{(p) => <Input {...p} {...register(`items.${i}.notes`)} maxLength={1000} />}</Field>
+                  {showUnit && <Field label="Unit" className="md:col-span-2">{(p) => <Input {...p} {...register(`items.${i}.unit`)} placeholder="nos, days, sq ft…" maxLength={20} />}</Field>}
+                  <Field label="Item note (optional)" className={showHsn || showUnit ? "md:col-span-5" : "md:col-span-7"}>{(p) => <Input {...p} {...register(`items.${i}.notes`)} maxLength={1000} />}</Field>
                   <div className="flex items-end justify-end gap-1 md:col-span-2">
                     <Button size="icon" variant="ghost" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move item ${i + 1} up`}><ArrowUp className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" onClick={() => move(i, i + 1)} disabled={i === fields.length - 1} aria-label={`Move item ${i + 1} down`}><ArrowDown className="h-4 w-4" /></Button>
@@ -184,7 +210,7 @@ export function ItemsEditor({ catalogue, showHsn }: { catalogue: Product[]; show
 // ---------------------------------------------------------------------------
 // Discount, agency fee, tax, other charges
 // ---------------------------------------------------------------------------
-export function ConfigEditor() {
+export function ConfigEditor({ noFee }: { noFee?: boolean } = {}) {
   const { control, register, formState: { errors } } = useCommonForm();
   const { fields, append, remove } = useFieldArray({ control, name: "config.other_charges" });
   const feeOn = useWatch({ control, name: "config.agency_fee.enabled" });
@@ -201,7 +227,7 @@ export function ConfigEditor() {
           </div>
         )}
       </Field>
-      <div className="space-y-2">
+      {!noFee && <div className="space-y-2">
         <label className="flex items-center gap-2 text-[13px] font-medium">
           <input type="checkbox" className="h-4 w-4" {...register("config.agency_fee.enabled")} /> Charge an agency / management fee
         </label>
@@ -213,7 +239,7 @@ export function ConfigEditor() {
           </div>
         )}
         {errText(ce?.agency_fee?.rate) && <p role="alert" className="text-xs text-danger">{errText(ce?.agency_fee?.rate)}</p>}
-      </div>
+      </div>}
       <Field label="Tax treatment" hint="Choose deliberately — it is not guessed from the client's location.">
         {(p) => (
           <Select {...p} {...register("config.tax.mode")}>

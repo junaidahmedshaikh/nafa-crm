@@ -1,16 +1,18 @@
 import { htmlToPdf } from "./pdf";
 import { renderInvoiceHtml } from "./templates/invoice";
 import { renderProposalHtml } from "./templates/proposal";
+import { renderPurchaseOrderHtml } from "./templates/purchase-order";
 import { renderQuotationHtml } from "./templates/quotation";
-import type { InvoiceRender, ProposalRender, QuotationRender, RenderOptions } from "./types";
+import type { InvoiceRender, ProposalRender, PurchaseOrderRender, QuotationRender, RenderOptions } from "./types";
 
-export type AnyRender = QuotationRender | InvoiceRender | ProposalRender;
+export type AnyRender = QuotationRender | InvoiceRender | ProposalRender | PurchaseOrderRender;
 
 export function renderHtml(doc: AnyRender, opts: RenderOptions = {}): string {
   switch (doc.kind) {
     case "quotation": return renderQuotationHtml(doc, opts);
     case "invoice": return renderInvoiceHtml(doc, opts);
     case "proposal": return renderProposalHtml(doc, opts);
+    case "purchase_order": return renderPurchaseOrderHtml(doc);
   }
 }
 
@@ -49,7 +51,7 @@ export function pdfFileName(doc: AnyRender): string {
     const cleanNumber = doc.number.replace(/[^A-Za-z0-9._-]+/g, "_");
     return client ? `${cleanNumber}-${client}.pdf` : `${cleanNumber}.pdf`;
   }
-  const kindLabel = doc.kind.charAt(0).toUpperCase() + doc.kind.slice(1);
+  const kindLabel = doc.kind.charAt(0).toUpperCase() + doc.kind.slice(1).replace("_o", "O");
   const prefix = `Draft-${kindLabel}`;
   return client ? `${prefix}-${client}.pdf` : `${prefix}.pdf`;
 }

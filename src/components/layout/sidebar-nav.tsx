@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Ban, BarChart3, Bell, BellRing, Building2, CalendarClock, ChevronDown, FileBarChart, FileText, FolderKanban, HandCoins, Inbox, LayoutDashboard, LayoutTemplate,
+  Ban, BarChart3, Bell, BellRing, Building2, CalendarClock, ChevronDown, ClipboardList, FileBarChart, FileText, FolderKanban, HandCoins, Inbox, LayoutDashboard, LayoutTemplate,
   Mail, MailCheck, Megaphone, MessageSquareReply, MonitorSmartphone, Newspaper, Package, Presentation, ReceiptText, Send, Settings, SlidersHorizontal, Sparkles, Store,
   Target, TrendingUp, UserRound, Users, Wallet,
 } from "lucide-react";
@@ -36,6 +36,9 @@ export const NAV_GROUPS: Group[] = [
     { href: "/invoices", label: "Invoices", icon: ReceiptText },
     { href: "/payments", label: "Payments", icon: Wallet },
     { href: "/payment-reminders", label: "Payment Reminders", icon: BellRing },
+  ] },
+  { id: "purchase-orders", label: "Purchase Orders", icon: ClipboardList, direct: true, items: [
+    { href: "/purchase-orders", label: "Purchase Orders", icon: ClipboardList },
   ] },
   { id: "operations", label: "Projects & Operations", icon: FolderKanban, items: [
     { href: "/projects", label: "Projects", icon: FolderKanban },

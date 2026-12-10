@@ -12,6 +12,7 @@ import { Input, Select } from "@/components/ui/form";
 import { Card, CardHeader, DataTable, DetailList, EmptyState, PageHeader, Pagination, Td, Th } from "@/components/ui/layout";
 import { ScheduleEmailButton } from "@/components/scheduled/schedule-dialog";
 import { ManpowerTab } from "@/components/manpower/manpower-tab";
+import { ProjectPurchaseOrders } from "@/components/purchase-orders/project-pos";
 import { requireMember } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 import { groupCostLines, profitAndLoss, type CostLine } from "@/lib/finance/calc";
@@ -22,7 +23,7 @@ import {
 import { formatINR } from "@/lib/format";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-const TABS = [["overview", "Overview"], ["manpower", "Manpower"], ["expenses", "Expenses"], ["budget", "Budget"], ["revenue", "Client revenue"], ["reimbursements", "Reimbursements"], ["activity", "Activity"]] as const;
+const TABS = [["overview", "Overview"], ["manpower", "Manpower"], ["purchase-orders", "Purchase orders"], ["expenses", "Expenses"], ["budget", "Budget"], ["revenue", "Client revenue"], ["reimbursements", "Reimbursements"], ["activity", "Activity"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export async function generateMetadata({ params }: PageProps<"/projects/[id]">) {
@@ -75,6 +76,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       {tab === "overview" && <Overview project={project} pl={pl} summary={summary} seesRevenue={access.seesRevenue} categoriesPromise={access.seesRevenue ? getCategoryTotals(supabase, id) : Promise.resolve([])} costPromise={access.seesRevenue ? getCostDetail(supabase, id) : Promise.resolve([])} budgetPromise={access.seesRevenue ? getBudgetStatus(supabase, id) : Promise.resolve([])} />}
 
       {tab === "manpower" && <ManpowerTab supabase={supabase} projectId={id} sp={sp} canManage={access.manage && !deleted} canWrite={!deleted && (access.manage || (await supabase.rpc("man_can_write_project", { p_project: id })).data === true)} />}
+
+      {tab === "purchase-orders" && <ProjectPurchaseOrders supabase={supabase} projectId={id} canCreate={!deleted} />}
 
       {tab === "expenses" && <ExpensesTab id={id} sp={sp} supabase={supabase} userId={user.id} access={access} categories={categories} vendors={vendors} />}
 

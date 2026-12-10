@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getMember } from "@/lib/auth";
 import { pdfFileName, renderPdf } from "@/lib/documents/render";
-import { loadInvoiceRender, loadProposalRender, loadQuotationRender } from "@/lib/documents/repo";
+import { getDocSettings, loadInvoiceRender, loadProposalRender, loadQuotationRender } from "@/lib/documents/repo";
+import { poFromRows } from "@/lib/purchase-orders/build";
+import { getPoFull } from "@/lib/purchase-orders/repo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,7 +15,7 @@ const CACHE = "private, no-cache, must-revalidate";
 // A new deployment may change the templates, so the build is part of the fingerprint.
 const BUILD = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID ?? "local";
 
-/** GET /api/documents/{quotation|invoice|proposal}/{id}/pdf[?download=1] — authenticated, RLS-scoped. */
+/** GET /api/documents/{quotation|invoice|proposal|purchase_order}/{id}/pdf[?download=1] — authenticated, RLS-scoped. */
 export async function GET(request: Request, { params }: RouteContext<"/api/documents/[type]/[id]/pdf">) {
   const member = await getMember();
   if ("reason" in member) {
@@ -28,6 +30,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/docum
     if (type === "quotation") doc = await loadQuotationRender(supabase, id);
     else if (type === "invoice") doc = await loadInvoiceRender(supabase, id);
     else if (type === "proposal") doc = await loadProposalRender(supabase, id);
+    else if (type === "purchase_order") { const f = await getPoFull(supabase, id); doc = f ? poFromRows(f.row, f.items, await getDocSettings()) : null; }
     else return NextResponse.json({ error: "Unknown document type" }, { status: 404 });
   } catch (e) {
     console.error("[pdf load]", e);

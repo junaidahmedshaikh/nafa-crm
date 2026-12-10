@@ -5,7 +5,7 @@ import { parseAddressList } from "./email-template";
 import { TERMS_TYPES } from "./invoice-terms";
 
 /** Required calendar date "YYYY-MM-DD". */
-const reqDate = (label: string) =>
+export const reqDate = (label: string) =>
   z.string().trim().min(1, `${label} is required`).refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)), "Enter a valid date");
 
 /** Positive decimal quantity (up to 3 dp). */
@@ -73,6 +73,7 @@ export const itemSchema = z.object({
   description: reqText("Description", 1000),
   notes: optText(1000),
   hsn_sac: optText(20),
+  unit: optText(20),
   qty,
   rate: amount("rate"),
   discount: discountSpec,

@@ -35,6 +35,8 @@ export type DocItem = {
   description: string;
   notes?: string | null;
   hsn_sac?: string | null;
+  /** Unit of measure (purchase orders). */
+  unit?: string | null;
   qty: number | string;
   rate: number | string;
   discount_type?: "percent" | "fixed" | null;
@@ -105,6 +107,27 @@ export type ProposalRender = {
     calc: CalcResult | null;
     manual_note: string;
   };
+  company: CompanyInfo;
+};
+
+export type PurchaseOrderTerms = { payment: string; delivery: string; scope: string; additional: string; cancellation: string; notes: string };
+
+export type PurchaseOrderRender = {
+  kind: "purchase_order";
+  number: string | null;
+  status: string;
+  date: string;
+  reference: string;
+  project_name: string;
+  delivery_date: string | null;
+  valid_until: string | null;
+  vendor: { name: string; contact_person: string; address: string; email: string; phone: string; gstin: string };
+  client: ClientInfo & { contact_person?: string };
+  items: DocItem[];
+  config: CalcConfig;
+  calc: CalcResult;
+  amount_in_words: string;
+  terms: PurchaseOrderTerms;
   company: CompanyInfo;
 };
 

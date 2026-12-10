@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Star } from "lucide-react";
 import { NoFinanceAccess } from "@/components/finance/bits";
 import { Badge } from "@/components/ui/badge";
+import { LinkButton } from "@/components/ui/button";
 import { Card, CardHeader, DataTable, DetailList, EmptyState, PageHeader, Td, Th } from "@/components/ui/layout";
 import { DeleteButton, RateActiveToggle, RateFormButton, VendorFormButton } from "@/components/vendors/vendor-ui";
 import { requireMember } from "@/lib/auth";
@@ -39,7 +40,7 @@ export default async function VendorPage({ params }: PageProps<"/products-servic
         title={v.name}
         breadcrumbs={[{ label: "Vendor Rates & Services", href: "/products-services?view=vendors" }, { label: v.name }]}
         description={[v.category, [v.city, v.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || undefined}
-        actions={access.manage ? <div className="flex flex-wrap gap-2"><RateFormButton vendors={[{ id: v.id, name: v.name }]} products={products} vendorId={v.id} label="Add service & rate" /><VendorFormButton vendor={v} categories={categories} variant="secondary" /><DeleteButton kind="vendor" id={v.id} name={v.name} redirectTo="/products-services?view=vendors" withLabel /></div> : undefined}
+        actions={access.manage ? <div className="flex flex-wrap gap-2"><LinkButton href={`/purchase-orders/new?vendor=${v.id}`} variant="outline">New purchase order</LinkButton><RateFormButton vendors={[{ id: v.id, name: v.name }]} products={products} vendorId={v.id} label="Add service & rate" /><VendorFormButton vendor={v} categories={categories} variant="secondary" /><DeleteButton kind="vendor" id={v.id} name={v.name} redirectTo="/products-services?view=vendors" withLabel /></div> : undefined}
       />
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <Badge tone={STATUS_TONE[v.status] ?? "neutral"}>{VENDOR_STATUS_LABEL[v.status] ?? v.status}</Badge>

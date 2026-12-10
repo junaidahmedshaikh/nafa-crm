@@ -70,6 +70,8 @@ const ROUTE_LABELS: Record<string, string> = {
   "/proposals/new": "New Proposal",
   "/invoices": "Invoices",
   "/invoices/new": "New Invoice",
+  "/purchase-orders": "Purchase Orders",
+  "/purchase-orders/new": "New Purchase Order",
   "/payments": "Payments",
   "/payment-reminders": "Payment Reminders",
   "/scheduled-emails": "Scheduled Emails",
