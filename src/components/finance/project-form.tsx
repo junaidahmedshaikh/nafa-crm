@@ -16,6 +16,7 @@ import { PROJECT_STATUSES, PROJECT_STATUS_LABELS } from "@/lib/finance/schemas";
 export type ProjectFormValues = {
   name: string; company_id: string; lead_id: string; quotation_id: string; category: string; location: string; start_date: string; end_date: string;
   manager_id: string; status: string; approved_value: string; final_billing_amount: string; notes: string; team: string[];
+  priority: string; venue: string; description: string; objectives: string; internal_instructions: string;
 };
 type Opt = { id: string; label: string };
 
@@ -124,10 +125,18 @@ export function ProjectForm({ id, defaults, companies, people, leads, invoices =
         <input type="hidden" name="quotation_id" value={f.quotation_id} readOnly />
         <Field label="Category" error={errors.category}>{(p) => <Input {...p} name="category" value={f.category} onChange={set("category")} placeholder="e.g. Exhibition, Roadshow, Launch" />}</Field>
         <Field label="Event location" error={errors.location}>{(p) => <Input {...p} name="location" value={f.location} onChange={set("location")} />}</Field>
+        <Field label="Outlet / venue" error={errors.venue}>{(p) => <Input {...p} name="venue" defaultValue={defaults.venue} />}</Field>
+        <Field label="Priority" error={errors.priority}>{(p) => <Select {...p} name="priority" defaultValue={defaults.priority}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></Select>}</Field>
         <Field label="Start date" error={errors.start_date}>{(p) => <Input {...p} type="date" name="start_date" value={f.start_date} onChange={set("start_date")} />}</Field>
         <Field label="End date" error={errors.end_date}>{(p) => <Input {...p} type="date" name="end_date" value={f.end_date} onChange={set("end_date")} />}</Field>
         <Field label="Project manager" error={errors.manager_id}>{(p) => <Select {...p} name="manager_id" defaultValue={defaults.manager_id}><option value="">— Not assigned —</option>{people.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>}</Field>
         <Field label="Status" required error={errors.status}>{(p) => <Select {...p} name="status" defaultValue={defaults.status}>{PROJECT_STATUSES.map((s) => <option key={s} value={s}>{PROJECT_STATUS_LABELS[s]}</option>)}</Select>}</Field>
+      </FormSection>
+
+      <FormSection title="Planning" description="All optional.">
+        <Field label="Project description" className="sm:col-span-2" error={errors.description}>{(p) => <Textarea {...p} name="description" rows={3} defaultValue={defaults.description} />}</Field>
+        <Field label="Objectives and expected deliverables" className="sm:col-span-2" error={errors.objectives}>{(p) => <Textarea {...p} name="objectives" rows={3} defaultValue={defaults.objectives} />}</Field>
+        <Field label="Internal instructions" className="sm:col-span-2" error={errors.internal_instructions}>{(p) => <Textarea {...p} name="internal_instructions" rows={3} defaultValue={defaults.internal_instructions} />}</Field>
       </FormSection>
 
       <FormSection title="Client value" description="Both amounts exclude GST. Revenue for profit is the approved value plus approved additional charges and change orders.">

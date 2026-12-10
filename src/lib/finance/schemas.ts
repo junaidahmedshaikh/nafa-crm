@@ -31,9 +31,9 @@ const quantity = z.string().trim().transform((v, ctx) => {
 const reqDate = (label: string) =>
   z.string().trim().min(1, `${label} is required`).refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)), "Enter a valid date");
 
-export const PROJECT_STATUSES = ["planning", "confirmed", "in_progress", "completed", "settled", "cancelled"] as const;
+export const PROJECT_STATUSES = ["planning", "confirmed", "in_progress", "on_hold", "completed", "settled", "cancelled"] as const;
 export const PROJECT_STATUS_LABELS: Record<(typeof PROJECT_STATUSES)[number], string> = {
-  planning: "Planning", confirmed: "Confirmed", in_progress: "In progress", completed: "Completed", settled: "Settled", cancelled: "Cancelled",
+  planning: "Planning", confirmed: "Confirmed", in_progress: "In progress", on_hold: "On hold", completed: "Completed", settled: "Settled", cancelled: "Cancelled",
 };
 export const PAYMENT_MODES = ["bank_transfer", "upi", "cash", "cheque", "card", "other"] as const;
 export const MODE_LABELS: Record<(typeof PAYMENT_MODES)[number], string> = {
@@ -52,6 +52,11 @@ export const projectInputSchema = z
     end_date: optDate,
     manager_id: optUuid,
     status: z.enum(PROJECT_STATUSES),
+    priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
+    venue: optText(200),
+    description: optText(4000),
+    objectives: optText(4000),
+    internal_instructions: optText(4000),
     approved_value: money("approved value"),
     final_billing_amount: z.string().trim().optional().transform((v, ctx) => {
       if (!v) return null;

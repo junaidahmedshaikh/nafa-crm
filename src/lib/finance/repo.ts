@@ -40,7 +40,7 @@ export async function listPeople(supabase: SupabaseClient): Promise<Person[]> {
 export type ProjectRow = {
   id: string; project_number: number; name: string; company_id: string | null; lead_id: string | null; quotation_id: string | null; category: string; location: string;
   start_date: string | null; end_date: string | null; manager_id: string | null; status: string; approved_value: number | string;
-  final_billing_amount: number | string | null; notes: string; created_at: string; deleted_at: string | null;
+  final_billing_amount: number | string | null; notes: string; priority: string; venue: string; description: string; objectives: string; internal_instructions: string; created_at: string; deleted_at: string | null;
   company: { name: string } | null; manager: { full_name: string } | null;
 };
 export const projectCode = (n: number) => `PRJ-${String(n).padStart(4, "0")}`;
@@ -236,7 +236,7 @@ export async function getDashboard(supabase: SupabaseClient, range: { from: stri
 
 export type AuditRow = { id: number; at: string; actor: string | null; table_name: string; action: string; old_row: Record<string, unknown> | null; new_row: Record<string, unknown> | null };
 /** Audit trail for a project: the project row itself plus every row that carries its project_id. */
-export async function listProjectAudit(supabase: SupabaseClient, projectId: string, limit = 60): Promise<AuditRow[]> {
+export async function listProjectAudit(supabase: SupabaseClient, projectId: string, limit = 200): Promise<AuditRow[]> {
   if (!isUuid(projectId)) return [];
   const { data } = await supabase.from("finance_audit").select("id, at, actor, table_name, action, old_row, new_row")
     .or(`row_id.eq.${projectId},new_row->>project_id.eq.${projectId},old_row->>project_id.eq.${projectId}`)

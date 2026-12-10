@@ -30,6 +30,7 @@ export default async function EditProjectPage({ params }: PageProps<"/projects/[
           name: p.name, company_id: p.company_id ?? "", lead_id: p.lead_id ?? "", quotation_id: p.quotation_id ?? "", category: p.category, location: p.location,
           start_date: p.start_date ?? "", end_date: p.end_date ?? "", manager_id: p.manager_id ?? "", status: p.status, approved_value: String(p.approved_value),
           final_billing_amount: p.final_billing_amount == null ? "" : String(p.final_billing_amount), notes: p.notes, team,
+          priority: p.priority ?? "medium", venue: p.venue ?? "", description: p.description ?? "", objectives: p.objectives ?? "", internal_instructions: p.internal_instructions ?? "",
         }}
         companies={(companies.data ?? []).map((c) => ({ id: c.id as string, label: c.name as string }))}
         people={people.map((x) => ({ id: x.id, label: x.full_name || "Unnamed" }))}

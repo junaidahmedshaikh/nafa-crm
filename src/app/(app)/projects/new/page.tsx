@@ -21,7 +21,7 @@ export default async function NewProjectPage() {
     <>
       <PageHeader title="New project" breadcrumbs={[{ label: "Projects", href: "/projects" }, { label: "New" }]} />
       <ProjectForm
-        defaults={{ name: "", company_id: "", lead_id: "", quotation_id: "", category: "", location: "", start_date: "", end_date: "", manager_id: "", status: "planning", approved_value: "0", final_billing_amount: "", notes: "", team: [] }}
+        defaults={{ name: "", company_id: "", lead_id: "", quotation_id: "", category: "", location: "", start_date: "", end_date: "", manager_id: "", status: "planning", approved_value: "0", final_billing_amount: "", notes: "", team: [], priority: "medium", venue: "", description: "", objectives: "", internal_instructions: "" }}
         companies={(companies.data ?? []).map((c) => ({ id: c.id as string, label: c.name as string }))}
         people={people.map((p) => ({ id: p.id, label: p.full_name || "Unnamed" }))}
         invoices={invoices}

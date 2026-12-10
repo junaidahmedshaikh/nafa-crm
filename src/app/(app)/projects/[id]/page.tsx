@@ -12,6 +12,9 @@ import { Input, Select } from "@/components/ui/form";
 import { Card, CardHeader, DataTable, DetailList, EmptyState, PageHeader, Pagination, Td, Th } from "@/components/ui/layout";
 import { ScheduleEmailButton } from "@/components/scheduled/schedule-dialog";
 import { ManpowerTab } from "@/components/manpower/manpower-tab";
+import { ProgressSummary } from "@/components/projects/progress";
+import { TasksTab } from "@/components/projects/tasks-tab";
+import { Timeline } from "@/components/projects/timeline";
 import { ProjectPurchaseOrders } from "@/components/purchase-orders/project-pos";
 import { requireMember } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/datetime";
@@ -20,10 +23,13 @@ import {
   getBudgetStatus, getCategoryTotals, getCostDetail, getFinanceAccess, getProject, getRevenueDetail, listCategories, listExpensePayments, listExpenses, listLinkableInvoices,
   listPeople, listProjectAudit, listReimbursements, listVendors, projectCode, type ExpenseFilters,
 } from "@/lib/finance/repo";
+import { todayIST } from "@/lib/documents/repo";
 import { formatINR } from "@/lib/format";
+import { getPlan, listAssignees } from "@/lib/projects/repo";
+import { PRIORITY_LABELS, describeChange, progress, type Priority } from "@/lib/projects/tasks";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-const TABS = [["overview", "Overview"], ["manpower", "Manpower"], ["purchase-orders", "Purchase orders"], ["expenses", "Expenses"], ["budget", "Budget"], ["revenue", "Client revenue"], ["reimbursements", "Reimbursements"], ["activity", "Activity"]] as const;
+const TABS = [["overview", "Overview"], ["tasks", "Tasks & To-Do"], ["plan", "Planning & Timeline"], ["team", "Team"], ["manpower", "Manpower"], ["purchase-orders", "Purchase orders"], ["expenses", "Expenses"], ["budget", "Budget"], ["revenue", "Client revenue"], ["reimbursements", "Reimbursements"], ["activity", "Activity"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export async function generateMetadata({ params }: PageProps<"/projects/[id]">) {
@@ -42,7 +48,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const { project, summary } = found;
   const deleted = !!project.deleted_at;
 
-  const visibleTabs = TABS.filter(([t]) => access.seesRevenue || (t !== "revenue" && t !== "activity"));
+  const visibleTabs = TABS.filter(([t]) => access.seesRevenue || t !== "revenue");
   const reqTab = one(sp.tab) as Tab;
   const tab: Tab = visibleTabs.some(([t]) => t === reqTab) ? reqTab : "overview";
   const pl = summary ? profitAndLoss(summary) : null;
@@ -75,6 +81,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "overview" && <Overview project={project} pl={pl} summary={summary} seesRevenue={access.seesRevenue} categoriesPromise={access.seesRevenue ? getCategoryTotals(supabase, id) : Promise.resolve([])} costPromise={access.seesRevenue ? getCostDetail(supabase, id) : Promise.resolve([])} budgetPromise={access.seesRevenue ? getBudgetStatus(supabase, id) : Promise.resolve([])} />}
 
+      {(tab === "tasks" || tab === "plan" || tab === "team") && <PlanTabs tab={tab} supabase={supabase} project={project} team={found.team} userId={user.id} canManage={access.manage && !deleted} />}
+
       {tab === "manpower" && <ManpowerTab supabase={supabase} projectId={id} sp={sp} canManage={access.manage && !deleted} canWrite={!deleted && (access.manage || (await supabase.rpc("man_can_write_project", { p_project: id })).data === true)} />}
 
       {tab === "purchase-orders" && <ProjectPurchaseOrders supabase={supabase} projectId={id} canCreate={!deleted} />}
@@ -87,7 +95,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "reimbursements" && <ReimbursementsTab id={id} supabase={supabase} manage={access.manage} categories={categories} projectName={project.name} />}
 
-      {tab === "activity" && access.seesRevenue && <ActivityTab id={id} supabase={supabase} />}
+      {tab === "activity" && <ActivityTab id={id} supabase={supabase} />}
     </>
   );
 }
@@ -112,6 +120,8 @@ async function Overview({ project, pl, summary, seesRevenue, categoriesPromise, 
             { label: "Client", value: project.company?.name ?? "—" },
             { label: "Category", value: project.category || "—" },
             { label: "Event location", value: project.location || "—" },
+            { label: "Outlet / venue", value: project.venue || "—" },
+            { label: "Priority", value: PRIORITY_LABELS[project.priority as Priority] ?? "—" },
             { label: "Event start", value: project.start_date ? formatDate(project.start_date) : "—" },
             { label: "Event end", value: project.end_date ? formatDate(project.end_date) : "—" },
             { label: "Project manager", value: project.manager?.full_name ?? "—" },
@@ -119,7 +129,9 @@ async function Overview({ project, pl, summary, seesRevenue, categoriesPromise, 
             { label: "Approved client budget", value: formatINR(project.approved_value, { exact: true }) },
             { label: "Final client billing", value: project.final_billing_amount == null ? "—" : formatINR(project.final_billing_amount, { exact: true }) },
           ]} />
-          {project.notes && <p className="mt-4 whitespace-pre-wrap text-sm text-muted">{project.notes}</p>}
+          {([["Description", project.description], ["Objectives & deliverables", project.objectives], ["Internal instructions", project.internal_instructions], ["Notes", project.notes]] as const).filter(([, v]) => v).map(([k, v]) => (
+            <div key={k} className="mt-4"><h4 className="text-xs font-semibold uppercase text-muted">{k}</h4><p className="whitespace-pre-wrap text-sm">{v}</p></div>
+          ))}
         </div>
       </Card>
 
@@ -171,6 +183,46 @@ async function Overview({ project, pl, summary, seesRevenue, categoriesPromise, 
     </div>
   );
 }
+async function PlanTabs({ tab, supabase, project, team, userId, canManage }: { tab: "tasks" | "plan" | "team"; supabase: Sb; project: NonNullable<Awaited<ReturnType<typeof getProject>>>["project"]; team: string[]; userId: string; canManage: boolean }) {
+  const [plan, assignees, people] = await Promise.all([
+    getPlan(supabase, project.id),
+    listAssignees(supabase, [...team, ...(project.manager_id ? [project.manager_id] : [])]),
+    listPeople(supabase),
+  ]);
+  const today = todayIST();
+  if (tab === "tasks") return <TasksTab projectId={project.id} tasks={plan.tasks} groups={plan.groups} templates={plan.templates} assignees={assignees} userId={userId} today={today} readOnly={!!project.deleted_at} />;
+  if (tab === "plan") return (
+    <div className="space-y-4">
+      <ProgressSummary p={progress(plan.tasks, today)} />
+      <Timeline tasks={plan.tasks} today={today} start={project.start_date} end={project.end_date} />
+    </div>
+  );
+  const ids = [...new Set([...(project.manager_id ? [project.manager_id] : []), ...team, ...plan.tasks.flatMap((t) => (t.assigned_to ? [t.assigned_to] : []))])];
+  return (
+    <Card>
+      <CardHeader title="Project team" action={canManage && <LinkButton href={`/projects/${project.id}/edit`} variant="outline" size="sm">Manage team</LinkButton>} />
+      {ids.length === 0 ? <EmptyState title="No team members yet" description="Add people from the project's edit page." /> : (
+        <DataTable>
+          <thead><tr><Th>Name</Th><Th>Role</Th><Th className="text-right">Open tasks</Th><Th className="text-right">Completed</Th><Th className="text-right">Overdue</Th></tr></thead>
+          <tbody>
+            {ids.map((uid) => {
+              const p = progress(plan.tasks.filter((t) => t.assigned_to === uid), today);
+              return (
+                <tr key={uid}>
+                  <Td>{people.find((x) => x.id === uid)?.full_name || "Former member"}</Td>
+                  <Td>{uid === project.manager_id ? "Project manager" : team.includes(uid) ? "Team member" : "Assigned on tasks"}</Td>
+                  <Td className="text-right tabular-nums">{p.pending}</Td><Td className="text-right tabular-nums">{p.completed}</Td>
+                  <Td className={`text-right tabular-nums ${p.overdue ? "text-danger" : ""}`}>{p.overdue}</Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </DataTable>
+      )}
+    </Card>
+  );
+}
+
 const Row = ({ k, v, strong }: { k: string; v: React.ReactNode; strong?: boolean }) => (
   <div className={`flex items-center justify-between gap-4 px-5 py-2.5 ${strong ? "bg-surface-muted font-semibold" : ""}`}><dt className="text-muted">{k}</dt><dd className="tabular-nums">{v}</dd></div>
 );
@@ -272,26 +324,24 @@ async function ReimbursementsTab({ id, supabase, manage, categories, projectName
 async function ActivityTab({ id, supabase }: { id: string; supabase: Sb }) {
   const [audit, people] = await Promise.all([listProjectAudit(supabase, id), listPeople(supabase)]);
   const name = Object.fromEntries(people.map((p) => [p.id, p.full_name]));
-  const changed = (o: Record<string, unknown> | null, n: Record<string, unknown> | null) =>
-    o && n ? Object.keys(n).filter((k) => !["updated_at"].includes(k) && JSON.stringify(o[k]) !== JSON.stringify(n[k])).join(", ") : "";
+  const nameOf = (uid: string) => name[uid] ?? "a team member";
+  const entries = audit.flatMap((a) => {
+    const row = (a.new_row ?? a.old_row ?? {}) as Record<string, unknown>;
+    if (a.table_name === "projects" || a.table_name.startsWith("project_task")) return describeChange(a.table_name, a.action, a.old_row, a.new_row, nameOf).map((text, i) => ({ key: `${a.id}-${i}`, a, text }));
+    const label = (row.title ?? row.description ?? row.name ?? row.person_name ?? "") as string;
+    const verb = a.action === "INSERT" ? "Created" : a.action === "UPDATE" ? "Updated" : "Removed";
+    return [{ key: String(a.id), a, text: `${verb} ${a.table_name.replace(/_/g, " ").replace(/s$/, "")}${label ? ` “${label}”` : ""}${a.new_row?.deleted_at && !a.old_row?.deleted_at ? " (deleted)" : ""}` }];
+  });
   return (
     <Card>
-      <CardHeader title="Audit log" />
-      {audit.length === 0 ? <EmptyState title="No activity yet" /> : (
+      <CardHeader title="Activity history" />
+      {entries.length === 0 ? <EmptyState title="No activity yet" /> : (
         <DataTable>
-          <thead><tr><Th>When</Th><Th>Who</Th><Th>Record</Th><Th>Change</Th></tr></thead>
+          <thead><tr><Th>When</Th><Th>Who</Th><Th>What happened</Th></tr></thead>
           <tbody>
-            {audit.map((a) => {
-              const row = (a.new_row ?? a.old_row ?? {}) as Record<string, unknown>;
-              const label = (row.title ?? row.description ?? row.name ?? row.person_name ?? "") as string;
-              return (
-                <tr key={a.id}>
-                  <Td className="whitespace-nowrap">{formatDateTime(a.at)}</Td><Td>{a.actor ? name[a.actor] ?? "Team member" : "System"}</Td>
-                  <Td className="capitalize">{a.table_name.replace(/_/g, " ")}{label && <p className="max-w-xs truncate text-xs text-muted">{label}</p>}</Td>
-                  <Td>{a.action === "UPDATE" ? `Updated: ${changed(a.old_row, a.new_row) || "—"}` : a.action === "INSERT" ? "Created" : "Removed"}{a.new_row?.deleted_at && !a.old_row?.deleted_at ? " (deleted)" : ""}</Td>
-                </tr>
-              );
-            })}
+            {entries.map(({ key, a, text }) => (
+              <tr key={key}><Td className="whitespace-nowrap">{formatDateTime(a.at)}</Td><Td>{a.actor ? name[a.actor] ?? "Team member" : "System"}</Td><Td>{text}</Td></tr>
+            ))}
           </tbody>
         </DataTable>
       )}

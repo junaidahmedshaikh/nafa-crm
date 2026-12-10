@@ -1,7 +1,7 @@
 import { LEAD_PRIORITY_LABELS, LEAD_STATUS_LABELS, type LeadPriority, type LeadStatus } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-type Tone = "neutral" | "info" | "accent" | "success" | "warning" | "danger";
+export type Tone = "neutral" | "info" | "accent" | "success" | "warning" | "danger";
 
 const TONES: Record<Tone, string> = {
   neutral: "bg-foreground/[0.04] text-foreground/80 border border-border",

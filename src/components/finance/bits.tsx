@@ -34,7 +34,7 @@ export const PaymentStatusBadge = ({ status }: { status: string }) => <Badge ton
 const APPROVAL_TONE: Record<string, Tone> = { approved: "success", submitted: "warning", rejected: "danger", reimbursed: "info" };
 export const ApprovalBadge = ({ status }: { status: string }) => <Badge tone={APPROVAL_TONE[status] ?? "neutral"}>{status[0].toUpperCase() + status.slice(1)}</Badge>;
 
-const PROJECT_TONE: Record<string, Tone> = { planning: "neutral", confirmed: "info", in_progress: "accent", completed: "success", settled: "success", cancelled: "danger" };
+const PROJECT_TONE: Record<string, Tone> = { planning: "neutral", confirmed: "info", in_progress: "accent", on_hold: "warning", completed: "success", settled: "success", cancelled: "danger" };
 export const ProjectStatusBadge = ({ status }: { status: string }) => <Badge tone={PROJECT_TONE[status] ?? "neutral"}>{PROJECT_STATUS_LABELS[status as keyof typeof PROJECT_STATUS_LABELS] ?? status}</Badge>;
 
 const ALERT_TONE: Record<BudgetAlert, Tone> = { ok: "neutral", warning: "warning", critical: "danger", over: "danger" };

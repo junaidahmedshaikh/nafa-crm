@@ -37,7 +37,8 @@ export async function saveProject(values: Parameters<typeof projectInputSchema.p
     if (!parsed.success) return fail("Please fix the highlighted fields.", fieldErrorsFrom(parsed.error));
     if (id && !isUuid(id)) return fail("Project not found.");
     const { team, invoice_ids, ...p } = parsed.data;
-    const row = { ...p, category: p.category ?? "", location: p.location ?? "", notes: p.notes ?? "" };
+    const row = { ...p, category: p.category ?? "", location: p.location ?? "", notes: p.notes ?? "",
+      venue: p.venue ?? "", description: p.description ?? "", objectives: p.objectives ?? "", internal_instructions: p.internal_instructions ?? "" };
     let projectId = id;
     if (id) {
       const { error } = await supabase.from("projects").update(row).eq("id", id);
