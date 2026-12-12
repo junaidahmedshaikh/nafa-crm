@@ -72,7 +72,7 @@ tr{break-inside:avoid}
 .tc li{font-size:5.8pt;line-height:6.9pt;color:#6e6e6e;margin-top:1.6pt;break-inside:avoid}
 .tc li b{color:#111;font-weight:700}
 .sig{display:flex;flex-direction:column;margin-top:.6pt;padding:0 2.5pt 0 15.4pt;break-inside:avoid}
-.sig .blank{height:36pt}
+.sig .blank{height:28pt}
 .sig .f{letter-spacing:.02em;margin-top:3pt;font-weight:700;font-size:7.5pt;color:#111;white-space:nowrap}
 .sig .s{margin-top:3pt;font-size:6.7pt;color:#6e6e6e;white-space:nowrap}
 .foot{text-align:center;margin-top:auto;padding-top:24.1pt;padding-left:12.8pt;break-inside:avoid}
