@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { DocumentSignature } from "@/components/documents/document-signature";
 import { DocStatusBadge } from "@/components/documents/status-badge";
 import { PoActions } from "@/components/purchase-orders/po-actions";
+import { PoExpenseButton } from "@/components/purchase-orders/po-expense-button";
+import { getFinanceAccess, listCategories } from "@/lib/finance/repo";
 import { Card, CardHeader, DetailList, PageHeader } from "@/components/ui/layout";
 import { requireMember } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/datetime";
@@ -22,6 +24,10 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps<"/pu
   const status = row.status as PoStatus;
   const settings = await getDocSettings();
   const [history, activity, emails] = await Promise.all([getStatusHistory(supabase, id), getActivity(supabase, "purchase_order", id), getEmails(supabase, "purchase_order", id)]);
+  // The error case is a database without the purchase-order expense migration: the button is then hidden.
+  const [access, categories, expense] = await Promise.all([
+    getFinanceAccess(supabase), listCategories(supabase), supabase.from("expenses").select("id").eq("purchase_order_id", id).is("deleted_at", null).limit(1),
+  ]);
   const label = (s: string | null) => (s ? PO_STATUS_LABELS[s as PoStatus] ?? s : "—");
 
   return (
@@ -38,7 +44,12 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps<"/pu
           {row.vendor_id && <span>Vendor <Link className="underline" href={`/products-services/vendors/${row.vendor_id}`}>{row.vendor_name}</Link></span>}
           {row.sent_at && <span>Sent {formatDateTime(row.sent_at)}{row.sent_to ? ` to ${row.sent_to}` : ""}</span>}
         </div>
-        <PoActions id={id} number={row.po_number} status={status} emails={emails} />
+        <PoActions id={id} number={row.po_number} status={status} emails={emails} canApprove={access.role === "admin" || access.role === "management"} />
+        {(status === "draft" || status === "pending_approval") && <p className="text-xs text-muted">An administrator or management must approve this order before it can be emailed.</p>}
+        {row.project_id && access.manage && !["draft", "pending_approval", "cancelled"].includes(status) && (
+          expense.data?.length ? <p className="text-xs text-muted">Added to <Link className="underline" href={`/projects/${row.project_id}?tab=expenses`}>project expenses</Link>.</p>
+            : !expense.error && <PoExpenseButton id={id} categories={categories} />
+        )}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">

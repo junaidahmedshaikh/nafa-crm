@@ -89,6 +89,15 @@ function invoicePayload(i: InvoiceInput, id?: string) {
 
 type Row = Record<string, unknown>;
 
+/** An issued quotation or proposal moves its lead forward to "proposal sent"; it never moves a lead backwards or reopens one. */
+async function markLeadProposalSent(supabase: SupabaseClient, leadId: unknown) {
+  if (typeof leadId !== "string") return;
+  const { error } = await supabase.from("leads").update({ status: "proposal_sent" }).eq("id", leadId)
+    .in("status", ["new", "contacted", "qualified", "brief_received", "proposal_in_progress"]);
+  if (error) console.error("[lead status]", error.message);
+  else refresh(["/leads", `/leads/${leadId}`, "/"]);
+}
+
 // ---------------------------------------------------------------------------
 // Quotations
 // ---------------------------------------------------------------------------
@@ -177,6 +186,7 @@ export async function issueQuotation(id: string): Promise<ActionResult<{ number:
     // A revision supersedes the quotation it was made from.
     const revisionOf = full.row.revision_of;
     if (revisionOf) await supabase.from("quotations").update({ status: "revised" }).eq("id", revisionOf).in("status", ["sent", "accepted", "expired"]);
+    await markLeadProposalSent(supabase, full.row.lead_id);
     refresh(["/quotations", `/quotations/${id}`]);
     return { ok: true, data: { number: data as string } };
   });
@@ -417,6 +427,7 @@ export async function issueProposal(id: string): Promise<ActionResult<{ number: 
     if (error) return fail(dbMessage(error));
     const revisionOf = full.row.revision_of;
     if (revisionOf) await supabase.from("proposals").update({ status: "revised" }).eq("id", revisionOf).in("status", ["sent", "accepted"]);
+    await markLeadProposalSent(supabase, full.row.lead_id);
     refresh(["/proposals", `/proposals/${id}`]);
     return { ok: true, data: { number: data as string } };
   });
@@ -594,6 +605,7 @@ async function loadForEmail(supabase: SupabaseClient, type: DocType, id: string)
     row = { ...f.row, client_email: String(f.row.vendor_email ?? ""), client_name: String(f.row.vendor_contact || f.row.vendor_name || ""), client_company: String(f.row.vendor_name ?? "") };
     render = poFromRows(f.row, f.items, await getDocSettings());
     if (f.row.status === "cancelled") blocked = "This purchase order has been cancelled, so it cannot be emailed.";
+    if (f.row.status === "draft" || f.row.status === "pending_approval") blocked = "This purchase order needs approval before it can be emailed.";
   } else {
     const f = await getProposalFull(supabase, id);
     if (!f) return null;
@@ -686,7 +698,7 @@ export async function sendDocumentEmail(
     if (type === "purchase_order") {
       // Record who it went to and when; a PO that was still waiting to go out is now "sent" (the status trigger writes the history).
       await supabase.from("purchase_orders").update({ sent_at: new Date().toISOString(), sent_to: to }).eq("id", id);
-      await supabase.from("purchase_orders").update({ status: "sent" }).eq("id", id).in("status", ["draft", "pending_approval", "approved"]);
+      await supabase.from("purchase_orders").update({ status: "sent" }).eq("id", id).eq("status", "approved");
     }
     await supabase.rpc("log_document_activity", {
       p_type: type, p_id: id, p_action: "emailed", p_summary: `Emailed to ${to}${copies ? ` (+${copies} in CC/BCC)` : ""}`, p_meta: { provider_id: result.providerId },

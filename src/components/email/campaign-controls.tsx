@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/modal";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
 export function CampaignControls({ id, status, isAdmin, tested, readyRecipients }: { id: string; status: string; isAdmin: boolean; tested: boolean; readyRecipients: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   const [testTo, setTestTo] = useState("");
   const [when, setWhen] = useState("");
   const [previews, setPreviews] = useState<RenderedPreview[] | null>(null);
@@ -36,7 +38,7 @@ export function CampaignControls({ id, status, isAdmin, tested, readyRecipients 
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/email-marketing/campaigns/${id}/edit`} className="inline-flex h-9 items-center gap-2 rounded-md border border-btn-secondary-border bg-surface px-4 text-sm font-medium hover:bg-secondary-accent/15"><Pencil className="h-4 w-4" aria-hidden />Edit campaign</Link>
             <Button disabled={pending} onClick={() => start(async () => { const r = await previewCampaignRecipients(id, 3); if (r.ok) setPreviews(r.data); else toast.error(r.error); })}><Eye className="h-4 w-4" aria-hidden />Preview random recipients</Button>
-            <Button variant="danger-outline" disabled={pending} onClick={() => { if (window.confirm("Delete this draft campaign?")) start(async () => { const r = await deleteCampaign(id); if (r.ok) router.push("/email-marketing/campaigns"); else toast.error(r.error); }); }}><Trash2 className="h-4 w-4" aria-hidden />Delete draft</Button>
+            <Button variant="danger-outline" disabled={pending} onClick={async () => { if (await confirm({ title: "Delete this draft campaign?", confirmLabel: "Delete" })) start(async () => { const r = await deleteCampaign(id); if (r.ok) router.push("/email-marketing/campaigns"); else toast.error(r.error); }); }}><Trash2 className="h-4 w-4" aria-hidden />Delete draft</Button>
           </div>
           <div className="rounded-lg border border-border p-4">
             <p className="mb-2 text-sm font-medium">Send a test email {tested && <span className="font-normal text-success">· test sent ✓</span>}</p>
@@ -73,8 +75,8 @@ export function CampaignControls({ id, status, isAdmin, tested, readyRecipients 
           {status !== "paused" ? <Button disabled={pending} onClick={() => run(() => changeCampaignState(id, "pause"), "Campaign paused")}><Pause className="h-4 w-4" aria-hidden />Pause</Button>
             : <Button variant="primary" disabled={pending || !isAdmin} onClick={() => run(() => changeCampaignState(id, "resume"), "Campaign resumed")}><Play className="h-4 w-4" aria-hidden />Resume</Button>}
           {isAdmin && status !== "paused" && <Button disabled={pending} onClick={() => start(async () => { const r = await sendNextBatch(id); if (r.ok) { toast.success(r.data.skipped ?? `Sent ${r.data.sent}, retry ${r.data.retried}, failed ${r.data.failed}, skipped ${r.data.skippedRecipients}`); router.refresh(); } else toast.error(r.error); })}><Send className="h-4 w-4" aria-hidden />Send next batch now</Button>}
-          <Button variant="danger-outline" disabled={pending} onClick={() => { if (window.confirm("Stop this campaign? Unsent emails will be cancelled.")) run(() => changeCampaignState(id, "stop"), "Campaign stopped"); }}><Square className="h-4 w-4" aria-hidden />Stop</Button>
-          <Button disabled={pending} onClick={() => { if (window.confirm("Move back to draft to edit? Approval will be cleared.")) run(() => changeCampaignState(id, "edit"), "Moved back to draft"); }}><Pencil className="h-4 w-4" aria-hidden />Edit campaign</Button>
+          <Button variant="danger-outline" disabled={pending} onClick={async () => { if (await confirm({ title: "Stop this campaign?", description: "Unsent emails will be cancelled.", confirmLabel: "Stop campaign" })) run(() => changeCampaignState(id, "stop"), "Campaign stopped"); }}><Square className="h-4 w-4" aria-hidden />Stop</Button>
+          <Button disabled={pending} onClick={async () => { if (await confirm({ title: "Move back to draft to edit?", description: "Approval will be cleared.", confirmLabel: "Move to draft", destructive: false })) run(() => changeCampaignState(id, "edit"), "Moved back to draft"); }}><Pencil className="h-4 w-4" aria-hidden />Edit campaign</Button>
         </div>
       )}
       {status === "stopped" && <Button disabled={pending} onClick={() => run(() => changeCampaignState(id, "edit"), "Moved back to draft")}><Pencil className="h-4 w-4" aria-hidden />Edit as draft</Button>}
@@ -91,6 +93,7 @@ export function CampaignControls({ id, status, isAdmin, tested, readyRecipients 
           ))}
         </div>
       )}
+      {dialog}
     </div>
   );
 }

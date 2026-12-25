@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getMember } from "@/lib/auth";
 import { toCsv, type CsvColumn } from "@/lib/csv";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import {
   FOLLOW_UP_TYPE_LABELS, LEAD_PRIORITY_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, SERVICE_CATEGORY_LABELS,
 } from "@/lib/constants";
@@ -147,17 +148,6 @@ const vendorRateColumns: CsvColumn<RateRow & { contact_person?: string; phone?: 
   { header: "estimated_cost", value: (r) => r.estimated_cost },
 ];
 
-async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
-  const out: T[] = [];
-  for (let offset = 0; offset < 20_000; offset += 1000) {
-    const { data, error } = await build(offset, offset + 999);
-    if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
-}
-
 export async function GET(request: Request, { params }: RouteContext<"/api/export/[entity]">) {
   const member = await getMember();
   if ("reason" in member) {
@@ -177,13 +167,13 @@ export async function GET(request: Request, { params }: RouteContext<"/api/expor
         break;
       }
       case "companies":
-        csv = toCsv(await fetchAll((f, t) => supabase.from("company_list").select("*").is("archived_at", null).order("name").range(f, t)), companyColumns);
+        csv = toCsv(await fetchAll((f, t) => supabase.from("company_list").select("*").is("archived_at", null).order("name").range(f, t), 20_000), companyColumns);
         break;
       case "contacts":
-        csv = toCsv(await fetchAll((f, t) => supabase.from("contact_list").select("*").is("archived_at", null).order("full_name").range(f, t)), contactColumns);
+        csv = toCsv(await fetchAll((f, t) => supabase.from("contact_list").select("*").is("archived_at", null).order("full_name").range(f, t), 20_000), contactColumns);
         break;
       case "followups":
-        csv = toCsv(await fetchAll((f, t) => supabase.from("follow_up_list").select("*").order("due_at").range(f, t)), followUpColumns);
+        csv = toCsv(await fetchAll((f, t) => supabase.from("follow_up_list").select("*").order("due_at").range(f, t), 20_000), followUpColumns);
         break;
       case "finance-projects":
       case "finance-expenses": {
@@ -201,7 +191,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/expor
         // Purchase rates are confidential: a finance role is required here, and RLS applies to the rows as well.
         const access = await getFinanceAccess(supabase);
         if (!access.any) return NextResponse.json({ error: "Not authorised" }, { status: 403 });
-        const rates = await fetchAll<RateRow>((f, t) => supabase.from("vendor_rate_list").select("*").eq("is_active", true).order("vendor_name").order("product_name").range(f, t));
+        const rates = await fetchAll<RateRow>((f, t) => supabase.from("vendor_rate_list").select("*").eq("is_active", true).order("vendor_name").order("product_name").range(f, t), 20_000);
         const { data: vs } = await supabase.from("vendors").select("id, contact_person, phone, email, state, gstin").is("deleted_at", null).limit(5000);
         const byId = new Map((vs ?? []).map((v) => [v.id as string, v]));
         csv = toCsv(rates.map((r) => ({ ...r, ...(byId.get(r.vendor_id) ?? {}), id: r.id })), vendorRateColumns);

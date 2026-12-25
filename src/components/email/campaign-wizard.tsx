@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/modal";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Sparkles } from "lucide-react";
@@ -27,6 +28,7 @@ const STEPS = ["Recipients", "Details", "Write", "Preview"];
 export function CampaignWizard({ initial, templates, defaults, groups = [] }: { initial: WizardInitial; templates: Template[]; groups?: PickerGroup[]; defaults: { senderName: string; senderEmail: string; replyTo: string; signatureHtml: string } }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   const [step, setStep] = useState(0);
   const [c, setC] = useState(initial);
   const [instruction, setInstruction] = useState(initial.objective);
@@ -50,10 +52,10 @@ export function CampaignWizard({ initial, templates, defaults, groups = [] }: { 
   const transform = (action: "improve" | "shorter" | "professional" | "persuasive" | "grammar", label: string) =>
     ai(label, () => aiTransformEmail({ action, subject: c.subject, bodyHtml: c.bodyHtml }));
 
-  function loadTemplate(id: string) {
+  async function loadTemplate(id: string) {
     const t = templates.find((x) => x.id === id);
     if (!t) return;
-    if ((c.bodyHtml.trim() || c.subject.trim()) && !window.confirm("Replace your current subject and body with this template?")) return;
+    if ((c.bodyHtml.trim() || c.subject.trim()) && !(await confirm({ title: "Replace your current subject and body with this template?", confirmLabel: "Replace" }))) return;
     setC((s) => ({ ...s, subject: t.subject, bodyHtml: t.body_html, templateId: t.id }));
   }
   function saveAsTemplate() {
@@ -192,6 +194,7 @@ export function CampaignWizard({ initial, templates, defaults, groups = [] }: { 
           {step < STEPS.length - 1 ? <Button variant="primary" disabled={!canNext} onClick={() => setStep(step + 1)}>Next</Button> : <Button variant="primary" loading={pending} onClick={save} disabled={!c.name.trim() || !c.subject.trim() || !c.bodyHtml.trim()}>Save &amp; review recipients</Button>}
         </div>
       </div>
+      {dialog}
     </div>
   );
 }

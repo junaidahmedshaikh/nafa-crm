@@ -107,7 +107,7 @@ export function PoRowActions({
       >
         <Download className="h-4 w-4" aria-hidden />
       </a>
-      {showEmail && status !== "cancelled" && (
+      {showEmail && !["draft", "pending_approval", "cancelled"].includes(String(status)) && (
         <EmailRowAction type="purchase_order" id={id} number={poNumber} />
       )}
     </div>

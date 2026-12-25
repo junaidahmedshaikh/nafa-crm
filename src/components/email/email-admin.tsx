@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/modal";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Pencil, Trash2 } from "lucide-react";
@@ -15,6 +16,7 @@ type Tpl = { id: string; name: string; category: string; subject: string; body_h
 export function TemplateManager({ templates, signatureHtml }: { templates: Tpl[]; signatureHtml: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   const [edit, setEdit] = useState<{ id?: string; name: string; category: string; subject: string; bodyHtml: string } | null>(null);
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, ok: string, after?: () => void) =>
     start(async () => { const r = await fn(); if (r.ok) { toast.success(ok); after?.(); router.refresh(); } else toast.error(r.error ?? "Something went wrong"); });
@@ -49,12 +51,13 @@ export function TemplateManager({ templates, signatureHtml }: { templates: Tpl[]
               <div className="flex gap-1">
                 {!t.is_system && <Button size="sm" onClick={() => setEdit({ id: t.id, name: t.name, category: t.category, subject: t.subject, bodyHtml: t.body_html })}><Pencil className="h-3.5 w-3.5" aria-hidden />Edit</Button>}
                 <Button size="sm" disabled={pending} onClick={() => run(() => duplicateTemplate(t.id), "Template duplicated")}><Copy className="h-3.5 w-3.5" aria-hidden />Duplicate</Button>
-                {!t.is_system && <Button size="sm" variant="danger-outline" disabled={pending} onClick={() => { if (window.confirm(`Delete “${t.name}”?`)) run(() => deleteTemplate(t.id), "Template deleted"); }}><Trash2 className="h-3.5 w-3.5" aria-hidden />Delete</Button>}
+                {!t.is_system && <Button size="sm" variant="danger-outline" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete “${t.name}”?`, confirmLabel: "Delete" })) run(() => deleteTemplate(t.id), "Template deleted"); }}><Trash2 className="h-3.5 w-3.5" aria-hidden />Delete</Button>}
               </div>
             </li>
           ))}
         </ul>
       </Card>
+      {dialog}
     </div>
   );
 }
@@ -63,9 +66,10 @@ export function SuppressionControls({ id, isAdmin }: { id?: string; isAdmin?: bo
   const router = useRouter();
   const [pending, start] = useTransition();
   const [email, setEmail] = useState("");
+  const { confirm, dialog } = useConfirm();
   if (id) {
     return isAdmin ? (
-      <Button size="sm" disabled={pending} onClick={() => { if (window.confirm("Allow emailing this address again? Only do this if the person has asked to be re-added.")) start(async () => { const r = await removeSuppression(id); if (r.ok) { toast.success("Address re-enabled"); router.refresh(); } else toast.error(r.error); }); }}>Re-enable</Button>
+      <>{dialog}<Button size="sm" disabled={pending} onClick={async () => { if (await confirm({ title: "Allow emailing this address again?", description: "Only do this if the person has asked to be re-added.", confirmLabel: "Re-enable", destructive: false })) start(async () => { const r = await removeSuppression(id); if (r.ok) { toast.success("Address re-enabled"); router.refresh(); } else toast.error(r.error); }); }}>Re-enable</Button></>
     ) : null;
   }
   return (

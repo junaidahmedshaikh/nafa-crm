@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { PAGE_SIZE } from "@/lib/constants";
 import { isUuid } from "@/lib/ids";
 import { pageRange, sanitizeSearch } from "@/lib/lead-filters";
@@ -252,13 +253,15 @@ export async function getCategoryTotals(supabase: SupabaseClient, projectId: str
 /** Every cost that makes up the project's expenses in the P&L: approved expenses, plus approved reimbursements not already entered as an expense. */
 export async function getCostDetail(supabase: SupabaseClient, projectId: string): Promise<CostLine[]> {
   if (!isUuid(projectId)) return [];
-  const [exp, reimb] = await Promise.all([
+  const [exp, reimb, days, crew] = await Promise.all([
     supabase.from("expense_list")
       .select("id, expense_date, category_id, category_name, title, description, vendor_name, bill_number, cost_amount, gst_amount, gst_recoverable")
       .eq("project_id", projectId).is("deleted_at", null).eq("approval_status", "approved").order("expense_date").limit(2000),
     supabase.from("reimbursements")
       .select("id, expense_date, category_id, person_name, description, amount, category:expense_categories(name)")
       .eq("project_id", projectId).is("deleted_at", null).in("status", ["approved", "reimbursed"]).is("expense_id", null).limit(1000),
+    fetchAll((from, to) => supabase.from("project_cost_lines").select("source_id, category_id, cost_date, amount").eq("project_id", projectId).eq("source", "manpower").order("cost_date").order("source_id").range(from, to)),
+    supabase.from("manpower_assignments").select("id, role, person:manpower_people(full_name)").eq("project_id", projectId),
   ]);
   const lines: CostLine[] = [];
   for (const e of (exp.data ?? []) as {
@@ -274,5 +277,16 @@ export async function getCostDetail(supabase: SupabaseClient, projectId: string)
   for (const r of (reimb.data ?? []) as unknown as { id: string; expense_date: string; category_id: string; person_name: string; description: string; amount: number | string; category: { name: string } | null }[]) {
     lines.push({ source: "reimbursement", id: r.id, date: r.expense_date, category_id: r.category_id, category_name: r.category?.name ?? "Other", title: r.description, vendor: r.person_name, note: "Reimbursement", amount: r.amount });
   }
+  // One line per person: the days they earned, added up.
+  const person = new Map(((crew.data ?? []) as unknown as { id: string; role: string; person: { full_name: string } | null }[]).map((c) => [c.id, c]));
+  const earned = new Map<string, CostLine & { amount: number; days: number }>();
+  for (const x of days as { source_id: string; category_id: string; cost_date: string; amount: number | string }[]) {
+    const c = person.get(x.source_id);
+    const line = earned.get(x.source_id) ?? { source: "manpower" as const, id: x.source_id, date: x.cost_date, category_id: x.category_id, category_name: "Manpower & Staffing", title: c?.person?.full_name ?? "Team member", vendor: null, note: null, amount: 0, days: 0 };
+    line.date = x.cost_date; line.days += 1; line.amount = Math.round((line.amount + Number(x.amount)) * 100) / 100;
+    line.note = [c?.role, `${line.days} day${line.days === 1 ? "" : "s"} attended`].filter(Boolean).join(" · ");
+    earned.set(x.source_id, line);
+  }
+  lines.push(...earned.values());
   return lines;
 }

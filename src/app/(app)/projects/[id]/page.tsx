@@ -158,6 +158,7 @@ async function Overview({ project, pl, summary, seesRevenue, categoriesPromise, 
                 <Row k="Total revenue (ex-GST)" v={formatINR(pl.revenue_total, { exact: true })} strong />
                 <Row k="Expenses (bills, ex recoverable GST)" v={formatINR(Number(summary.expense_cost), { exact: true })} />
                 <Row k="Approved reimbursements" v={formatINR(Number(summary.reimbursement_cost), { exact: true })} />
+                <Row k="Manpower (rate × attendance)" v={formatINR(Number(summary.manpower_cost ?? 0), { exact: true })} />
                 <Row k="Total expenses" v={formatINR(pl.cost_total, { exact: true })} strong />
                 <Row k="Project gross profit" v={<Profit value={pl.gross_profit} />} strong />
                 <Row k="Actual profit margin" v={pctText(pl.profit_margin)} />

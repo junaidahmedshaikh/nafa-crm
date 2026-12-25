@@ -41,10 +41,10 @@ Recharts was intentionally not added — the pipeline view is simple bars and do
    cp .env.example .env.local     # Windows PowerShell: Copy-Item .env.example .env.local
    ```
 2. **Create a Supabase project** at <https://supabase.com/dashboard>. In *Project Settings → API* copy the **Project URL** and the
-   **publishable key** (formerly "anon" key) into `.env.local`. Do **not** use the `service_role` key — this app never needs it.
+   **publishable key** (formerly "anon" key) into `.env.local`. The `service_role` key goes only in the server variable `SUPABASE_SERVICE_ROLE_KEY` (scheduled jobs, notifications, public registration); never prefix it with `NEXT_PUBLIC_`.
 3. **Apply the database migrations** (pick one):
-   - *SQL editor:* run, in order, the files in `supabase/migrations/` —
-     `…_schema.sql`, `…_rls.sql`, `…_list_views.sql`.
+   - *SQL editor, empty project:* run `supabase/setup-all.sql` (generated from all migrations; `npm run build:setup-sql` refreshes it).
+   - *SQL editor, existing project:* run only the new files in `supabase/migrations/`, in order.
    - *Supabase CLI:* `npx supabase login && npx supabase link --project-ref <ref> && npx supabase db push`.
 4. **Lock down sign-ups:** *Authentication → Sign In / Providers → Email* → turn **off** "Allow new users to sign up" (defence in depth —
    even if left on, accounts without a profile row cannot read or write anything).
@@ -172,7 +172,7 @@ Phase 2 adds one migration: `supabase/migrations/20261029000001_documents.sql`.
 | Need | Detail |
 |---|---|
 | **Chromium for PDFs** | Run `npx playwright-core install chromium` once per machine (about 150 MB). On a server or Docker image set `PDF_CHROMIUM_PATH` to an installed Chrome/Chromium, and `PDF_CHROMIUM_NO_SANDBOX=1` if it runs as root in a container. |
-| **Vercel / serverless** | Vercel functions have no Chromium. Use a long-running Node host (Render, Railway, Fly, a VPS, Docker), or swap `launch()` in `src/lib/documents/pdf.ts` for `@sparticuz/chromium` (not implemented or tested here). |
+| **Vercel / serverless** | Handled by `@sparticuz/chromium` (see `launch()` in `src/lib/documents/pdf.ts`). The automated tests use a local Chromium, so download one PDF after each deployment. |
 | **Email (optional)** | `RESEND_API_KEY` and `EMAIL_FROM` (verified sender), server-side only. Without them the Email dialog explains that sending is switched off and nothing can be sent. Resend is the only provider implemented; WhatsApp is intentionally not included. |
 | **Fonts / logo** | Bundled in `src/assets` (Quattrocento Sans + Arimo under the SIL OFL; the logo and signature were extracted from your PDFs). No network access is needed at render time. |
 
@@ -461,6 +461,10 @@ Run `supabase/migrations/20261120000001_vendor_rates.sql` in the Supabase SQL ed
 * PDF catalogue import with AI extraction, and native `.xlsx` files (CSV only).
 * Images / reference files on a service (needs a Supabase Storage bucket).
 * Picking vendor rates directly inside the project budget form; use the comparison view for the estimate and enter the budget amount by category as before.
+
+## Scheduler for timed and bulk email
+
+Vercel's cron jobs run once a day, which is too slow for scheduled emails, campaigns and reply checking. Run `supabase/scheduler.sql` once (it calls the three cron routes every 5 to 15 minutes).
 
 ## Daily Business Briefing
 

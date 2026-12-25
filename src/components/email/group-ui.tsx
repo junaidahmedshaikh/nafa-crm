@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/modal";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -82,10 +83,12 @@ export function GroupsToolbar({ empty }: { empty: boolean }) {
 export function GroupActions({ id, status, isAdmin, name, redirect }: { id: string; status: string; isAdmin: boolean; name: string; redirect?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   return (
     <div className="flex flex-wrap gap-2">
       <Button size="sm" disabled={pending} onClick={() => start(async () => { const r = await setGroupStatus(id, status === "active" ? "archived" : "active"); if (r.ok) { toast.success(status === "active" ? "Group archived" : "Group restored"); router.refresh(); } else toast.error(r.error); })}>{status === "active" ? "Archive" : "Restore"}</Button>
-      {isAdmin && <Button size="sm" variant="danger-outline" disabled={pending} onClick={() => { if (window.confirm(`Delete the group “${name}”? Contacts are NOT deleted — only the group and its assignments.`)) start(async () => { const r = await deleteGroup(id); if (r.ok) { toast.success("Group deleted"); if (redirect) router.push("/email-marketing/groups"); router.refresh(); } else toast.error(r.error); }); }}>Delete</Button>}
+      {isAdmin && <Button size="sm" variant="danger-outline" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete the group “${name}”?`, description: "Contacts are NOT deleted — only the group and its assignments.", confirmLabel: "Delete" })) start(async () => { const r = await deleteGroup(id); if (r.ok) { toast.success("Group deleted"); if (redirect) router.push("/email-marketing/groups"); router.refresh(); } else toast.error(r.error); }); }}>Delete</Button>}
+      {dialog}
     </div>
   );
 }

@@ -26,7 +26,7 @@ export type ProjectReportRow = {
 /**
  * Project-wise profitability. One definition of every figure (lib/finance/calc.ts), GST-exclusive:
  *   project value = approved value + approved extras / change orders      outstanding = invoiced − received
- *   expenses      = approved expenses + approved reimbursements (each counted once)
+ *   expenses      = approved expenses + approved reimbursements + earned manpower (each counted once)
  *   paid / unpaid = how much of the approved bills has actually been paid to vendors
  * Revenue is visible to admin / accounts / management only (RLS); other roles get no rows here.
  */

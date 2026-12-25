@@ -77,6 +77,7 @@ export function QuotationActions({ id, status, effectiveStatus, invoiceCount, em
           </>
         )}
         {status === "accepted" && <Button variant="accent" onClick={() => setDlg("convert")}><ReceiptText className="h-4 w-4" aria-hidden />Convert to invoice</Button>}
+        {status === "accepted" && <Link href={`/projects/new?quotation=${id}`} className={linkBtn}>Create project</Link>}
         {open && status !== "revised" && <Button onClick={() => run(async () => { const r = await reviseQuotation(id); if (r.ok && r.data) router.push(`/quotations/${r.data.id}/edit`); return r; }, "Revision draft created")} disabled={pending}><FilePen className="h-4 w-4" aria-hidden />Revise</Button>}
         <Button onClick={() => run(async () => { const r = await duplicateQuotation(id); if (r.ok && r.data) router.push(`/quotations/${r.data.id}/edit`); return r; }, "Duplicate draft created")} disabled={pending}><CopyPlus className="h-4 w-4" aria-hidden />Duplicate</Button>
         {status === "draft" && <Button variant="danger-outline" onClick={() => setDlg("delete")}><Trash2 className="h-4 w-4" aria-hidden />Delete draft</Button>}
