@@ -4,6 +4,7 @@ import { authorized } from "@/lib/auth";
 import { calculateDocument, type CalcConfig } from "@/lib/documents/calc";
 import { getDocSettings } from "@/lib/documents/repo";
 import { renderHtml } from "@/lib/documents/render";
+import { getFinanceAccess } from "@/lib/finance/repo";
 import { fieldErrorsFrom } from "@/lib/validation/common";
 import { poFromInput } from "@/lib/purchase-orders/build";
 import { getPoFull } from "@/lib/purchase-orders/repo";
@@ -15,6 +16,7 @@ const DB_MESSAGES: Record<string, string> = {
   NOT_EDITABLE: "Completed or cancelled purchase orders can no longer be edited. Duplicate it to start a new one.",
   NOT_FOUND: "This purchase order no longer exists.",
   NOT_AUTHORISED: "You do not have permission to do that.",
+  NOT_APPROVER: "Only an administrator or management can approve a purchase order.",
 };
 function dbMessage(error: { code?: string; message: string }): string {
   const code = /^[A-Z_]+/.exec(error.message)?.[0];
@@ -82,6 +84,28 @@ export async function setPoStatus(id: string, status: string): Promise<ActionRes
     const { error } = await supabase.from("purchase_orders").update({ status }).eq("id", id);
     if (error) return fail(dbMessage(error));
     refresh([...paths(id), ...(cur.project_id ? [`/projects/${cur.project_id}`] : [])]);
+    return { ok: true };
+  });
+}
+
+/** Records an approved purchase order as a project expense (finance managers only; once per order). */
+export async function addPoToExpenses(id: string, categoryId: string, billNumber: string): Promise<ActionResult> {
+  return authorized(async ({ supabase }) => {
+    if (!isUuid(id) || !isUuid(categoryId)) return fail("Choose a category.");
+    if (!(await getFinanceAccess(supabase)).manage) return fail("Only accounts, management or an administrator can add project expenses.");
+    const full = await getPoFull(supabase, id);
+    if (!full) return fail("Purchase order not found.");
+    const po = full.row;
+    const projectId = po.project_id as string | null;
+    if (!projectId) return fail("Link this purchase order to a project first.");
+    if (["draft", "pending_approval", "cancelled"].includes(po.status as string)) return fail("Only an approved purchase order can be added to expenses.");
+    const gst = Math.round((Number(po.cgst) + Number(po.sgst) + Number(po.igst)) * 100) / 100;
+    const { error } = await supabase.from("expenses").insert({
+      project_id: projectId, category_id: categoryId, purchase_order_id: id, vendor_id: po.vendor_id, bill_number: billNumber.trim().slice(0, 100) || null,
+      title: `${po.po_number} · ${po.vendor_name || "Vendor"}`.slice(0, 150), qty: 1, unit: "job", rate: Math.round((Number(po.grand_total) - gst) * 100) / 100, gst_amount: gst,
+    });
+    if (error) return fail(error.code === "23505" ? "This purchase order or bill number is already in the project's expenses." : friendlyDbError(error));
+    refresh([...paths(id), `/projects/${projectId}`, "/finance", "/finance/vendors"]);
     return { ok: true };
   });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -74,4 +74,19 @@ export function ConfirmDialog({
       </div>
     </Modal>
   );
+}
+
+/** In-app replacement for window.confirm: `if (await confirm({ ... }))`. Render `dialog` once in the component. */
+export function useConfirm() {
+  const [ask, setAsk] = useState<{ title: string; description: string; confirmLabel: string; destructive?: boolean; resolve: (ok: boolean) => void } | null>(null);
+  const confirm = useCallback(
+    (o: { title: string; description?: string; confirmLabel: string; destructive?: boolean }) =>
+      new Promise<boolean>((resolve) => setAsk({ description: "", ...o, resolve })),
+    [],
+  );
+  const answer = (ok: boolean) => { ask?.resolve(ok); setAsk(null); };
+  const dialog = (
+    <ConfirmDialog open={!!ask} onClose={() => answer(false)} onConfirm={() => answer(true)} title={ask?.title ?? ""} description={ask?.description ?? ""} confirmLabel={ask?.confirmLabel ?? ""} destructive={ask?.destructive ?? true} />
+  );
+  return { confirm, dialog };
 }

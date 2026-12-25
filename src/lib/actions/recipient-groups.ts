@@ -9,6 +9,7 @@ import { isValidEmail, normalizeEmail } from "@/lib/email/audience";
 import { syncContactGroups } from "@/lib/email/group-sync";
 import type { ActionResult } from "@/lib/types";
 import { limitUser, TOO_MANY } from "@/lib/rate-limit";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 const PATHS = ["/email-marketing/groups", "/contacts"];
 const MAX_BULK = 5000;
@@ -370,7 +371,7 @@ export async function importContactsWithGroups(input: z.input<typeof importSchem
 
     // ---- companies: reuse by name (case-insensitive), create the missing ones in bulk
     const companyId = new Map<string, string>();
-    const { data: comps } = await supabase.from("companies").select("id, name").is("archived_at", null).limit(10000);
+    const comps = await fetchAll((from, to) => supabase.from("companies").select("id, name").is("archived_at", null).order("id").range(from, to));
     for (const c of comps ?? []) companyId.set((c.name as string).trim().toLowerCase(), c.id as string);
     const newCompanies = new Map<string, { name: string; industry: string | null; city: string | null; website: string | null }>();
     for (const r of fresh) {

@@ -89,6 +89,19 @@ const ROUTE_LABELS: Record<string, string> = {
   "/settings": "Settings",
   "/settings/documents": "Document Settings",
   "/settings/app-installs": "App Installations",
+  "/ai-bdm": "AI BD Manager",
+  "/contacts/import": "Import Contacts",
+  "/email-marketing": "Email Marketing",
+  "/email-marketing/analytics": "Email Analytics",
+  "/email-marketing/campaigns": "Campaigns",
+  "/email-marketing/campaigns/new": "New Campaign",
+  "/email-marketing/groups": "Recipient Groups",
+  "/email-marketing/import": "Import Recipients",
+  "/email-marketing/outbox": "Outbox & Sent",
+  "/email-marketing/replies": "Replies & Engagement",
+  "/email-marketing/settings": "Email Configuration",
+  "/email-marketing/suppressions": "Unsubscribed",
+  "/email-marketing/templates": "Email Templates",
 };
 
 function Breadcrumb() {
@@ -109,7 +122,17 @@ function Breadcrumb() {
                 ? "Company Details"
                 : pathname.includes("/contacts/")
                   ? "Contact Details"
-                  : "NAFA CRM");
+                  : pathname.startsWith("/purchase-orders/")
+                    ? "Purchase Order"
+                    : pathname.startsWith("/manpower/")
+                      ? "Person"
+                      : pathname.startsWith("/email-marketing/")
+                        ? "Email Marketing"
+                        : pathname.startsWith("/briefing/")
+                          ? "Daily Briefing"
+                          : pathname.startsWith("/products-services/")
+                            ? "Vendor"
+                            : "NAFA CRM");
   return (
     <div className="flex items-center gap-2 text-xs text-muted font-medium">
       <span className="hidden sm:inline text-muted/70">NAFA</span>

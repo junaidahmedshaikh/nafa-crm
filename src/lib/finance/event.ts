@@ -69,3 +69,12 @@ export function buildPrefill(input: {
     source: sources.join(", "),
   };
 }
+
+/** A new project's starting values, taken from the quotation the client accepted. */
+export function prefillFromQuotation(q: {
+  id: string; event_name?: string | null; event_type?: string | null; event_location?: string | null; event_date_text?: string | null;
+  company_id?: string | null; lead_id?: string | null; grand_total: number | string; cgst: number | string; sgst: number | string; igst: number | string;
+}): ProjectPrefill {
+  const exGst = Math.round((Number(q.grand_total) - Number(q.cgst) - Number(q.sgst) - Number(q.igst)) * 100) / 100;
+  return buildPrefill({ invoice: { number: null, company_id: q.company_id, lead_id: q.lead_id, quotation_id: q.id, ex_gst: exGst }, quotation: q });
+}

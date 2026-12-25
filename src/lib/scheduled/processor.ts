@@ -6,6 +6,7 @@ import { pdfFileName, renderPdf } from "@/lib/documents/render";
 import { getInvoiceFull, getQuotationFull, todayIST } from "@/lib/documents/repo";
 import { formatINR } from "@/lib/format";
 import { notify } from "@/lib/push";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { addDays, dueOffset, fillReminderTemplate, invoiceOpen, MAX_ATTEMPTS, retryDelayMinutes, zonedToIso, type ReminderSettings } from "./core";
 
 export type ScheduledRow = {
@@ -136,10 +137,10 @@ type OpenInvoice = {
 const OPEN = ["issued", "partially_paid", "overdue"];
 
 async function openInvoices(supabase: SupabaseClient): Promise<OpenInvoice[]> {
-  const { data } = await supabase.from("invoice_list")
+  const data = await fetchAll((from, to) => supabase.from("invoice_list")
     .select("id, number, client_name, client_company, project_name, due_date, balance_due, payment_status, contact_id")
-    .in("payment_status", OPEN).not("due_date", "is", null).not("number", "is", null).limit(3000);
-  return ((data ?? []) as OpenInvoice[]).filter((i) => Number(i.balance_due) > 0.004);
+    .in("payment_status", OPEN).not("due_date", "is", null).not("number", "is", null).order("id").range(from, to));
+  return (data as OpenInvoice[]).filter((i) => Number(i.balance_due) > 0.004);
 }
 
 /** Creates today's automatic reminders (one per invoice per rule, ever). Does nothing unless a manager has switched them on. */

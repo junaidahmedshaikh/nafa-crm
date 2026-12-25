@@ -24,6 +24,8 @@ export type SummaryRow = {
   gst_input_recoverable: number | string;
   bills_total: number | string;
   bills_paid: number | string;
+  /** Earned manpower (rate x attendance). Absent until the manpower-cost migration is applied. */
+  manpower_cost?: number | string;
 };
 
 const d = (v: number | string | null | undefined): Decimal => {
@@ -64,7 +66,7 @@ export type ProfitAndLoss = {
 
 export function profitAndLoss(s: SummaryRow): ProfitAndLoss {
   const revenue = d(s.approved_value).plus(d(s.additional_charges)).plus(d(s.change_orders));
-  const cost = d(s.expense_cost).plus(d(s.reimbursement_cost));
+  const cost = d(s.expense_cost).plus(d(s.reimbursement_cost)).plus(d(s.manpower_cost));
   const profit = revenue.minus(cost);
   const estCost = d(s.budget_total);
   const estProfit = revenue.minus(estCost);
@@ -100,7 +102,7 @@ export type DashboardTotals = ProfitAndLoss & { project_count: number; loss_proj
 export function aggregateProjects(rows: SummaryRow[]): DashboardTotals {
   const zero = (): Record<keyof Omit<SummaryRow, "project_id" | "name" | "status">, Decimal> => ({
     approved_value: d(0), additional_charges: d(0), change_orders: d(0), invoiced_ex_gst: d(0), gst_collected: d(0), invoiced_total: d(0), received: d(0),
-    budget_total: d(0), expense_cost: d(0), reimbursement_cost: d(0), gst_input_recoverable: d(0), bills_total: d(0), bills_paid: d(0),
+    budget_total: d(0), expense_cost: d(0), reimbursement_cost: d(0), gst_input_recoverable: d(0), bills_total: d(0), bills_paid: d(0), manpower_cost: d(0),
   });
   const sum = zero();
   let losses = 0;
@@ -145,7 +147,7 @@ export function expensePaymentStatus(total: number | string, paid: number | stri
 // Profit & Loss: expense detail grouped by category
 // ---------------------------------------------------------------------------
 export type CostLine = {
-  source: "expense" | "reimbursement";
+  source: "expense" | "reimbursement" | "manpower";
   id: string;
   date: string;
   category_id: string;

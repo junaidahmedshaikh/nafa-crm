@@ -3,6 +3,7 @@ import { istDayBounds } from "@/lib/datetime";
 import { emailConfigured } from "@/lib/documents/email";
 import { composeEmail, type CampaignContent } from "@/lib/email/compose";
 import { formatFrom, sendMarketingEmail } from "@/lib/email/send";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { notify } from "@/lib/push";
 
 export type EmailSettings = {
@@ -30,17 +31,17 @@ export async function scheduleFollowUps(supabase: SupabaseClient, campaignId: st
   if (!steps.length) return { queued: 0, waiting: 0 };
   const maxStep = Math.max(...steps.map((s) => s.step));
   const byStep = new Map(steps.map((s) => [s.step, s]));
-  const [{ data: rows }, { data: replies }, { data: supp }] = await Promise.all([
-    supabase.from("email_recipients").select("*").eq("campaign_id", campaignId).limit(50000),
-    supabase.from("email_replies").select("from_normalized, category").eq("campaign_id", campaignId).limit(20000),
-    supabase.from("email_suppressions").select("email_normalized").limit(50000),
+  const [rows, replies, supp] = await Promise.all([
+    fetchAll((from, to) => supabase.from("email_recipients").select("*").eq("campaign_id", campaignId).order("id").range(from, to)),
+    fetchAll((from, to) => supabase.from("email_replies").select("from_normalized, category").eq("campaign_id", campaignId).order("id").range(from, to)),
+    fetchAll((from, to) => supabase.from("email_suppressions").select("email_normalized").order("id").range(from, to)),
   ]);
-  const replied = new Set((replies ?? []).filter((r) => STOPPING_REPLY(r.category)).map((r) => r.from_normalized));
-  const suppressed = new Set((supp ?? []).map((r) => r.email_normalized));
+  const replied = new Set(replies.filter((r) => STOPPING_REPLY(r.category)).map((r) => r.from_normalized));
+  const suppressed = new Set(supp.map((r) => r.email_normalized));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const latest = new Map<string, any>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for (const r of (rows ?? []) as any[]) { const cur = latest.get(r.email_normalized); if (!cur || r.step > cur.step) latest.set(r.email_normalized, r); }
+  for (const r of rows as any[]) { const cur = latest.get(r.email_normalized); if (!cur || r.step > cur.step) latest.set(r.email_normalized, r); }
 
   const toInsert = [];
   let waiting = 0;
@@ -129,14 +130,14 @@ export async function processEmailQueue(supabase: SupabaseClient, opts: { now?: 
 /** Counts recipients who still have a follow-up step coming (not replied, not suppressed). */
 async function scheduleFollowUpsDryWaiting(supabase: SupabaseClient, campaignId: string, steps: Step[]): Promise<number> {
   const maxStep = Math.max(...steps.map((x) => x.step));
-  const [{ data: rows }, { data: replies }, { data: supp }] = await Promise.all([
-    supabase.from("email_recipients").select("email_normalized, step, status").eq("campaign_id", campaignId).limit(50000),
-    supabase.from("email_replies").select("from_normalized, category").eq("campaign_id", campaignId).limit(20000),
-    supabase.from("email_suppressions").select("email_normalized").limit(50000),
+  const [rows, replies, supp] = await Promise.all([
+    fetchAll((from, to) => supabase.from("email_recipients").select("email_normalized, step, status").eq("campaign_id", campaignId).order("id").range(from, to)),
+    fetchAll((from, to) => supabase.from("email_replies").select("from_normalized, category").eq("campaign_id", campaignId).order("id").range(from, to)),
+    fetchAll((from, to) => supabase.from("email_suppressions").select("email_normalized").order("id").range(from, to)),
   ]);
-  const stop = new Set([...(replies ?? []).filter((r) => STOPPING_REPLY(r.category)).map((r) => r.from_normalized), ...(supp ?? []).map((r) => r.email_normalized)]);
+  const stop = new Set([...replies.filter((r) => STOPPING_REPLY(r.category)).map((r) => r.from_normalized), ...supp.map((r) => r.email_normalized)]);
   const latest = new Map<string, { step: number; status: string }>();
-  for (const r of rows ?? []) { const cur = latest.get(r.email_normalized); if (!cur || r.step > cur.step) latest.set(r.email_normalized, r); }
+  for (const r of rows) { const cur = latest.get(r.email_normalized); if (!cur || r.step > cur.step) latest.set(r.email_normalized, r); }
   let n = 0;
   for (const [email, r] of latest) if (r.status === "sent" && r.step < maxStep && !stop.has(email)) n++;
   return n;

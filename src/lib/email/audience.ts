@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 /** Filters that pick recipients out of existing CRM contacts. */
 export type AudienceFilters = {
@@ -94,14 +95,14 @@ export function applyFilters(rows: ContactRow[], f: AudienceFilters, now = new D
 
 /** Loads CRM contacts (with company and lead facts) through the caller's Supabase client, so RLS applies. */
 export async function loadContactRows(supabase: SupabaseClient): Promise<ContactRow[]> {
-  const { data, error } = await supabase
+  const data = await fetchAll((from, to) => supabase
     .from("contacts")
     .select("id, full_name, email, email_status, designation, state, categories, company:companies(name, industry, city, website), leads(status, last_contact_at, priority)")
     .is("archived_at", null)
-    .limit(5000);
-  if (error) throw new Error(`Could not load contacts: ${error.message}`);
+    .order("id")
+    .range(from, to));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data ?? []).map((c: any): ContactRow => {
+  return data.map((c: any): ContactRow => {
     const company = Array.isArray(c.company) ? c.company[0] : c.company;
     const leads = (c.leads ?? []) as { status: string; last_contact_at: string | null; priority: string }[];
     const last = leads.map((l) => l.last_contact_at).filter(Boolean).sort().pop() ?? null;
@@ -114,17 +115,15 @@ export async function loadContactRows(supabase: SupabaseClient): Promise<Contact
 }
 
 export async function loadSuppressions(supabase: SupabaseClient): Promise<Map<string, string>> {
-  const { data, error } = await supabase.from("email_suppressions").select("email_normalized, reason").limit(20000);
-  if (error) throw new Error(`Could not load the suppression list: ${error.message}`);
-  return new Map((data ?? []).map((r: { email_normalized: string; reason: string }) => [r.email_normalized, r.reason]));
+  const data = await fetchAll((from, to) => supabase.from("email_suppressions").select("email_normalized, reason").order("id").range(from, to));
+  return new Map(data.map((r: { email_normalized: string; reason: string }) => [r.email_normalized, r.reason]));
 }
 
 /** Static memberships: group id -> set of contact ids. */
 export async function loadStaticMembership(supabase: SupabaseClient): Promise<Map<string, Set<string>>> {
-  const { data, error } = await supabase.from("contact_recipient_groups").select("contact_id, group_id").limit(200000);
-  if (error) throw new Error(`Could not load group memberships: ${error.message}`);
+  const data = await fetchAll((from, to) => supabase.from("contact_recipient_groups").select("contact_id, group_id").order("id").range(from, to));
   const map = new Map<string, Set<string>>();
-  for (const r of (data ?? []) as { contact_id: string; group_id: string }[]) {
+  for (const r of data as { contact_id: string; group_id: string }[]) {
     const set = map.get(r.group_id) ?? new Set<string>();
     set.add(r.contact_id);
     map.set(r.group_id, set);
@@ -155,12 +154,12 @@ export async function resolveAudience(supabase: SupabaseClient, filters: Audienc
     loadContactRows(supabase),
     loadSuppressions(supabase),
     filters.contactedCampaignBefore
-      ? supabase.from("email_recipients").select("contact_id").eq("status", "sent").not("contact_id", "is", null).limit(20000)
-      : Promise.resolve({ data: [] as { contact_id: string }[] }),
+      ? fetchAll((from, to) => supabase.from("email_recipients").select("contact_id").eq("status", "sent").not("contact_id", "is", null).order("id").range(from, to))
+      : Promise.resolve([] as { contact_id: string }[]),
     needGroups ? loadGroups(supabase) : Promise.resolve([] as GroupDef[]),
     needGroups ? loadStaticMembership(supabase) : Promise.resolve(new Map<string, Set<string>>()),
   ]);
-  const before = new Set((sentBefore.data ?? []).map((r: { contact_id: string }) => r.contact_id));
+  const before = new Set(sentBefore.map((r: { contact_id: string }) => r.contact_id));
 
   // Union of the selected (active) groups; remember each group's own size for the selection screen.
   let members: Set<string> | undefined;

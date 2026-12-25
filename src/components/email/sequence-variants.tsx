@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/modal";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
@@ -17,6 +18,7 @@ type Version = { subject: string; body_html: string };
 export function SequenceEditor({ campaignId, initial, editable }: { campaignId: string; initial: Step[]; editable: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   const [steps, setSteps] = useState<Step[]>(initial);
   const [sugg, setSugg] = useState<Step[] | null>(null);
   const upd = (i: number, patch: Partial<Step>) => setSteps(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)));
@@ -44,7 +46,7 @@ export function SequenceEditor({ campaignId, initial, editable }: { campaignId: 
         <div className="rounded-lg border border-accent/40 bg-accent-soft/40 p-4 text-sm">
           <p className="mb-2 font-medium">AI suggested {sugg.length} follow-ups <span className="font-normal text-muted">— nothing is saved until you apply and save.</span></p>
           {sugg.map((s, i) => <div key={i} className="mb-2"><p className="text-xs text-muted">Day +{s.delay_days} · {s.subject}</p><div className="max-h-32 overflow-y-auto rounded border border-border bg-surface p-2 [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(s.body_html) }} /></div>)}
-          <div className="flex gap-2"><Button size="sm" variant="primary" onClick={() => { if (!steps.length || window.confirm("Replace your current follow-ups with these?")) { setSteps(sugg); setSugg(null); } }}>Apply suggestions</Button><Button size="sm" onClick={() => setSugg(null)}>Discard</Button></div>
+          <div className="flex gap-2"><Button size="sm" variant="primary" onClick={async () => { if (!steps.length || await confirm({ title: "Replace your current follow-ups with these?", confirmLabel: "Replace" })) { setSteps(sugg); setSugg(null); } }}>Apply suggestions</Button><Button size="sm" onClick={() => setSugg(null)}>Discard</Button></div>
         </div>
       )}
       <div className="flex flex-wrap gap-2">
@@ -52,6 +54,7 @@ export function SequenceEditor({ campaignId, initial, editable }: { campaignId: 
         <Button disabled={pending} onClick={() => start(async () => { const r = await aiGenerateFollowUps(campaignId, [4, 8, 15]); if (r.ok) setSugg(r.data); else toast.error(r.error); })}><Sparkles className="h-4 w-4" aria-hidden />Generate Day 4 / 8 / 15 with AI</Button>
         <Button variant="primary" loading={pending} onClick={() => start(async () => { const r = await saveSequence(campaignId, steps); if (r.ok) { toast.success("Follow-ups saved"); router.refresh(); } else toast.error(r.error); })}>Save follow-ups</Button>
       </div>
+      {dialog}
     </div>
   );
 }

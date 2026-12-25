@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/modal";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -49,6 +50,7 @@ const tone = (c: ReplyCategory | null) => (!c ? "neutral" : POSITIVE.includes(c)
 export function ReplyCard({ r }: { r: ReplyView }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   const [reply, setReply] = useState(r.suggested ?? "");
   const [subject, setSubject] = useState(r.subject.toLowerCase().startsWith("re:") ? r.subject : `Re: ${r.subject}`.trim());
   const [composing, setComposing] = useState(false);
@@ -79,9 +81,10 @@ export function ReplyCard({ r }: { r: ReplyView }) {
           <p className="text-xs text-muted">{r.suggested ? "AI-drafted response — edit it freely. It is sent only when you press Send." : "Write your response."}</p>
           <Input value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
           <RichEditor value={reply} onChange={setReply} />
-          <div className="flex justify-end gap-2"><Button onClick={() => setComposing(false)}>Cancel</Button><Button variant="primary" loading={pending} onClick={() => { if (window.confirm(`Send this response to ${r.fromEmail}?`)) run(async () => { const x = await sendReplyEmail({ id: r.id, subject, bodyHtml: reply }); if (x.ok) setComposing(false); return x; }, "Response sent"); }}>Send response</Button></div>
+          <div className="flex justify-end gap-2"><Button onClick={() => setComposing(false)}>Cancel</Button><Button variant="primary" loading={pending} onClick={async () => { if (await confirm({ title: `Send this response to ${r.fromEmail}?`, confirmLabel: "Send", destructive: false })) run(async () => { const x = await sendReplyEmail({ id: r.id, subject, bodyHtml: reply }); if (x.ok) setComposing(false); return x; }, "Response sent"); }}>Send response</Button></div>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

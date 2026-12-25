@@ -9,7 +9,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Card, EmptyState } from "@/components/ui/layout";
-import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import { ConfirmDialog, Modal, useConfirm } from "@/components/ui/modal";
 import { applyTemplate, deleteTaskItem, deleteTemplate, saveAsTemplate, saveGroup, saveTask, setTaskDone } from "@/lib/actions/tasks";
 import { formatDate } from "@/lib/datetime";
 import type { Assignee, TaskTemplate } from "@/lib/projects/repo";
@@ -24,6 +24,7 @@ type Props = { projectId: string; tasks: Task[]; groups: TaskGroup[]; templates:
 export function TasksTab({ projectId, tasks, groups, templates, assignees, userId, today, readOnly }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   const [shown, toggle] = useOptimistic(tasks, (list, c: { id: string; done: boolean }) => list.map((t) => (t.id === c.id ? { ...t, status: (c.done ? "completed" : "todo") as TaskStatus } : t)));
   const [f, setF] = useState(NO_FILTER);
   const [editing, setEditing] = useState<Task | "new" | null>(null);
@@ -82,7 +83,7 @@ export function TasksTab({ projectId, tasks, groups, templates, assignees, userI
             </Select>
             {templates.length > 0 && (
               <Select aria-label="Delete a template" value="" disabled={pending} className="w-44"
-                onChange={(e) => e.target.value && window.confirm("Delete this template? Tasks already added to projects stay.") && run(() => deleteTemplate(projectId, e.target.value), "Template deleted")}>
+                onChange={async (e) => { const tid = e.target.value; if (tid && await confirm({ title: "Delete this template?", description: "Tasks already added to projects stay.", confirmLabel: "Delete" })) run(() => deleteTemplate(projectId, tid), "Template deleted"); }}>
                 <option value="">Delete template…</option>
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </Select>
@@ -177,6 +178,7 @@ export function TasksTab({ projectId, tasks, groups, templates, assignees, userI
         title={`Delete “${removing?.name ?? ""}”?`}
         description={removing?.kind === "group" ? "Its tasks are kept and move to Ungrouped." : "This task will be removed. This cannot be undone."}
         onConfirm={() => removing && run(() => deleteTaskItem(projectId, removing.kind, removing.id), "Deleted", () => setRemoving(null))} />
+      {dialog}
     </div>
   );
 }

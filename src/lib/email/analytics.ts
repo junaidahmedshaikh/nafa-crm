@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { POSITIVE } from "@/lib/email/reply-categories";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 export type AnalyticsInput = {
   campaigns: { id: string; name: string; subject: string; template_id: string | null }[];
@@ -130,18 +131,18 @@ export async function loadAnalyticsInput(supabase: SupabaseClient): Promise<Anal
   const [campaigns, variants, recipients, events, replies, templates, contacts] = await Promise.all([
     supabase.from("email_campaigns").select("id, name, subject, template_id").limit(500),
     supabase.from("email_campaign_variants").select("campaign_id, label, subject").limit(2000),
-    supabase.from("email_recipients").select("id, campaign_id, email_normalized, contact_id, status, step, variant").in("status", ["sent", "failed"]).limit(50000),
-    supabase.from("email_events").select("recipient_id, type").limit(100000),
-    supabase.from("email_replies").select("campaign_id, from_normalized, category, lead_id").limit(20000),
+    fetchAll((from, to) => supabase.from("email_recipients").select("id, campaign_id, email_normalized, contact_id, status, step, variant").in("status", ["sent", "failed"]).order("id").range(from, to)),
+    fetchAll((from, to) => supabase.from("email_events").select("recipient_id, type").order("id").range(from, to)),
+    fetchAll((from, to) => supabase.from("email_replies").select("campaign_id, from_normalized, category, lead_id").order("id").range(from, to)),
     supabase.from("email_templates").select("id, name").limit(500),
-    supabase.from("contacts").select("id, categories, company:companies(industry, city)").limit(10000),
+    fetchAll((from, to) => supabase.from("contacts").select("id, categories, company:companies(industry, city)").order("id").range(from, to)),
   ]);
-  const leadIds = [...new Set((replies.data ?? []).map((r) => r.lead_id).filter(Boolean))] as string[];
+  const leadIds = [...new Set(replies.map((r) => r.lead_id).filter(Boolean))] as string[];
   const leads = leadIds.length ? await supabase.from("leads").select("id, status").in("id", leadIds) : { data: [] as { id: string; status: string }[] };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const contactRows = (contacts.data ?? []).map((c: any) => { const co = Array.isArray(c.company) ? c.company[0] : c.company; return { id: c.id, industry: co?.industry ?? null, city: co?.city ?? null, categories: c.categories ?? [] }; });
+  const contactRows = contacts.map((c: any) => { const co = Array.isArray(c.company) ? c.company[0] : c.company; return { id: c.id, industry: co?.industry ?? null, city: co?.city ?? null, categories: c.categories ?? [] }; });
   return {
-    campaigns: campaigns.data ?? [], variants: variants.data ?? [], recipients: recipients.data ?? [], events: events.data ?? [],
-    replies: replies.data ?? [], leads: leads.data ?? [], contacts: contactRows, templates: templates.data ?? [],
+    campaigns: campaigns.data ?? [], variants: variants.data ?? [], recipients, events,
+    replies, leads: leads.data ?? [], contacts: contactRows, templates: templates.data ?? [],
   };
 }

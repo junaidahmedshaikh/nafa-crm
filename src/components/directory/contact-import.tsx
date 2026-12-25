@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/modal";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -46,6 +47,7 @@ async function downloadTemplate() {
 export function ContactImport({ groups = [] }: { groups?: GroupOption[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [category, setCategory] = useState("");
@@ -84,8 +86,8 @@ export function ContactImport({ groups = [] }: { groups?: GroupOption[] }) {
   }
   const ready = rows.length - invalid - duplicateInFile;
 
-  function submit() {
-    if (!window.confirm(`Import ${ready} contact${ready === 1 ? "" : "s"}${groupIds.length ? ` and add them to ${groupIds.length} group${groupIds.length === 1 ? "" : "s"}` : ""}? Existing contacts (same email) are not duplicated.`)) return;
+  async function submit() {
+    if (!(await confirm({ confirmLabel: "Import", destructive: false, title: `Import ${ready} contact${ready === 1 ? "" : "s"}${groupIds.length ? ` and add them to ${groupIds.length} group${groupIds.length === 1 ? "" : "s"}` : ""}?`, description: "Existing contacts (same email) are not duplicated." }))) return;
     start(async () => {
       setFailure("");
       setResult(null);
@@ -164,6 +166,7 @@ export function ContactImport({ groups = [] }: { groups?: GroupOption[] }) {
           <Link href="/contacts" className="mt-2 inline-block text-accent hover:underline">View contacts</Link>
         </div>
       )}
+      {dialog}
     </div>
   );
 }
